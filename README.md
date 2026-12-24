@@ -20,7 +20,7 @@ The [full rules](docs/RULES.md) include how to play at a table with pens and pap
 
 ## Your player
 
-Every finished game goes into your records: games played, how often you win as a Jedi and as a Sith, how many times you have played each card, and more. Games also earn experience. You start as an Initiate and rise through Padawan, Knight, Master and Council Master to Grand Master, with 25 achievements to find on the way.
+Every finished game goes into your Holocron: games played, how often you win as a Jedi and as a Sith, how many times you have played each card, and more. Games also earn experience. You start as an Initiate and rise through Padawan, Knight, Master and Council Master to Grand Master, with 25 achievements to find on the way.
 
 Your player name stays the same from game to game. Your Jedi's name can change every time.
 
@@ -56,4 +56,4 @@ node tools/simulate.js 2000
 
 ## Legal
 
-This is an unofficial, non-commercial fan game. It is not affiliated with or endorsed by Lucasfilm or Disney, who own the names Jedi, Sith and Padawan. The rules, characters, art and text are original.
+This is an unofficial, non-commercial fan game. It is not affiliated with or endorsed by Lucasfilm or Disney, who own the names Jedi, Sith, Padawan and Holocron. The rules, characters, art and text are original.

@@ -102,7 +102,7 @@
     if (bar.dataset.key !== key) {
       bar.dataset.key = key;
       bar.className = game ? 'sky' : 'sky home';
-      bar.innerHTML = `<div class="panorama">${art.scene(lanterns)}</div><div class="bar-in">${game ? `<h1>${art.wordmark()}</h1>` : ''}<span class="spacer"></span>${game ? '<button type="button" data-do="rules"><span class="long">How to play</span><span class="short">Rules</span></button><button type="button" data-do="records">Records</button><button type="button" data-do="quit">New game</button>' : ''}</div>`;
+      bar.innerHTML = `<div class="panorama">${art.scene(lanterns)}</div><div class="bar-in">${game ? `<h1>${art.wordmark()}</h1>` : ''}<span class="spacer"></span>${game ? '<button type="button" data-do="rules"><span class="long">How to play</span><span class="short">Rules</span></button><button type="button" data-do="records">Holocron</button><button type="button" data-do="quit">New game</button>' : ''}</div>`;
     }
     // At the end the sky tells you who won, whatever the tracks say.
     const ending = game && ui.step === 'over' ? game.winner : null;
@@ -308,7 +308,7 @@
     const earned = Object.keys(player.medals).length;
     return `<form class="panel player" data-form="player">${art.rank(r.rank)}<div class="stack">${nameField('player')}
       <div><p>${rankLine(r)}</p>${meter(pct(r.into, r.span), toNext(r))}<p class="soft">${toNext(r)}</p></div>
-      <div class="row"><button class="plain" type="button" data-do="records">Records and achievements</button><span class="soft">${earned} of ${profile.MEDALS.length} earned</span></div></div></form>`;
+      <div class="row"><button class="plain" type="button" data-do="records">Holocron</button><span class="soft">${earned} of ${profile.MEDALS.length} achievements</span></div></div></form>`;
   }
 
   // What the game that just ended was worth. Only the first drawing of the end screen moves the bar.
@@ -323,6 +323,12 @@
       ${medals.length ? `<ul class="medals">${medals.map((m, n) => `<li class="won" style="--n:${n}">${medalFace(m)}<div><b>${m.name}</b><p class="soft">${m.text}</p></div></li>`).join('')}</ul>` : ''}</section>`;
   }
 
+  function medalWords(m) {
+    const got = player.medals[m.id];
+    const now = Math.min(m.goal, m.value(player.games));
+    const state = got ? `Earned ${day(got)}` : m.goal > 1 ? `${now} of ${m.goal}` : 'Not earned yet';
+    return `<div><b>${m.name}</b><p>${m.text}</p>${!got && m.goal > 1 ? meter(pct(now, m.goal), state) : ''}<p class="soft">${state} &middot; ${profile.MEDAL_XP[m.metal]} XP</p></div>`;
+  }
   function drawRecords() {
     const r = profile.standing(player);
     const s = profile.stats(player.games);
@@ -330,15 +336,11 @@
     const row = (label, kind, x) => `<tr><th scope="row">${label}</th><td>${x.played}</td><td>${x.won}</td><td>${rate(x)}</td><td>${meter(pct(x.won, x.played), x.played ? `Won ${pct(x.won, x.played)}%` : 'No games yet', kind)}</td></tr>`;
     const fact = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
     const ENDS = { convicted: 'Sith convicted', light: 'Light track filled', wrongConviction: 'Loyal Jedi convicted', shadow: 'Shadow track filled' };
-    const medal = (m) => {
-      const got = player.medals[m.id];
-      const now = Math.min(m.goal, m.value(player.games));
-      const state = got ? `Earned ${day(got)}` : m.goal > 1 ? `${now} of ${m.goal}` : 'Not earned yet';
-      return `<li class="${got ? 'won' : 'locked'}">${medalFace(m)}<div><b>${m.name}</b><p>${m.text}</p>${!got && m.goal > 1 ? meter(pct(now, m.goal), state) : ''}<p class="soft">${state} &middot; ${profile.MEDAL_XP[m.metal]} XP</p></div></li>`;
-    };
+    // On a phone only the picture and name show, and tapping one puts the rest in the bar below.
+    const medal = (m) => `<li class="${player.medals[m.id] ? 'won' : 'locked'}">${medalFace(m)}${medalWords(m)}<button type="button" class="tap" data-do="medal" data-id="${m.id}" aria-pressed="false" aria-label="${m.name}, ${player.medals[m.id] ? 'earned' : 'not earned yet'}"></button></li>`;
     const titles = profile.TITLES.map(([level, title], k) => `<li class="${k <= r.rank ? 'won' : 'locked'}"${k === r.rank ? ' aria-current="true"' : ''}>${art.rank(k)}<b>${title}</b><span class="soft">Level&nbsp;${level}</span></li>`).join('');
     const recent = player.games.slice(-10).reverse();
-    records.innerHTML = `<div class="row"><h2 id="records-title" style="flex:1">Records</h2><button type="button" class="plain" data-do="close">Close</button></div>
+    records.innerHTML = `<div class="row"><h2 id="records-title" style="flex:1">Holocron</h2><button type="button" class="plain" data-do="close">Close</button></div>
       ${kept ? '' : '<p class="warn">This browser is not letting the page save anything, so these records will be gone when you close it.</p>'}
       <form class="player" data-form="player">${art.rank(r.rank)}<div class="stack">${nameField('player-2')}<div><p>${rankLine(r)}</p>${meter(pct(r.into, r.span), toNext(r))}<p class="soft">${toNext(r)}${r.next ? `. ${r.next[1]} at level ${r.next[0]}.` : ''}</p></div></div></form>
       <ol class="titles">${titles}</ol>
@@ -348,7 +350,7 @@
       <h3>Cards you have played</h3><ul class="tallies">${profile.CARDS.map((k) => `<li>${art.card(k)}<b>${s.cards[k]}</b><span class="sr">${CARD_NAME[k]}</span></li>`).join('')}</ul>
       <h3>How your games ended</h3><dl class="facts">${Object.keys(ENDS).map((k) => fact(ENDS[k], s.reasons[k])).join('')}</dl>
       <h3>Along the way</h3><dl class="facts">${fact('Votes that named a Sith, as a Jedi', `${s.hits} of ${s.jediVotes}`)}${fact('Wards that held', s.wards)}${fact('Beacons that lit a chamber', s.beacons)}${fact('Searches that found sabotage', s.finds)}${fact('Searchers fooled by your Veil', s.fooled)}${fact('Vigils kept', s.vigils)}${fact('Quickest win', s.quickest ? plural(s.quickest, 'vigil') : '&ndash;')}${fact('Longest game', s.longest ? plural(s.longest, 'vigil') : '&ndash;')}</dl>
-      <h3>Achievements: ${Object.keys(player.medals).length} of ${profile.MEDALS.length}</h3><ul class="medals">${profile.MEDALS.map(medal).join('')}</ul>
+      <h3>Achievements: ${Object.keys(player.medals).length} of ${profile.MEDALS.length}</h3><div class="cabinet"><ul class="medals">${profile.MEDALS.map(medal).join('')}</ul><div class="medal-info" aria-live="polite"><p class="soft">Tap a medal to see how to earn it.</p></div></div>
       ${recent.length ? `<h3>Latest games</h3><div class="scroll"><table class="scores"><thead><tr><th scope="col">Date</th><th scope="col">Side</th><th scope="col">Result</th><th scope="col">Players</th><th scope="col">Vigils</th><th scope="col">XP</th></tr></thead><tbody>${recent.map((g) => `<tr><th scope="row">${day(g.at)}</th><td>${g.side === 'jedi' ? 'Jedi' : 'Sith'}</td><td>${g.won ? '<b>Won</b>' : 'Lost'}</td><td>${g.players}</td><td>${g.vigils}</td><td>${g.xp}</td></tr>`).join('')}</tbody></table></div>` : ''}
       <div class="row ends"><p class="soft">Kept in this browser only. Clearing its site data erases them.</p>${player.games.length ? '<button type="button" class="plain" data-do="erase">Erase my records</button>' : ''}</div>`;
   }
@@ -622,6 +624,12 @@
   const DO = {
     rules: drawRules,
     records: () => { drawRecords(); records.showModal(); records.scrollTop = 0; },
+    medal: (d) => {
+      records.querySelectorAll('.tap').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === d.id));
+      const m = profile.MEDALS.find((x) => x.id === d.id);
+      $('.medal-info').innerHTML = medalFace(m) + medalWords(m);
+      $(`.tap[data-id="${d.id}"]`).parentNode.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
+    },
     erase: () => {
       if (!window.confirm('Erase your games, level and achievements? This cannot be undone.')) return;
       change((p) => { p.games = []; p.medals = {}; });

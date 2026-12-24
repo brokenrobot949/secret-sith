@@ -105,4 +105,4 @@ Animation is saved for the moments that carry tension: turning your role over, o
 
 ## Theme and names
 
-The game uses three words from Star Wars: *Jedi*, *Sith* and *Padawan*. They belong to Lucasfilm. The rules, characters, temple, artwork and text were made for this game, and no characters, logos, images or quotes from the films are used. Please keep new contributions to that standard, and keep the project non-commercial.
+The game uses four words from Star Wars: *Jedi*, *Sith*, *Padawan* and *Holocron*. They belong to Lucasfilm. The rules, characters, temple, artwork and text were made for this game, and no characters, logos, images or quotes from the films are used. Please keep new contributions to that standard, and keep the project non-commercial.

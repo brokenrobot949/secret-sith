@@ -363,6 +363,7 @@ dialog li { margin-top: .3rem; }
 .medals li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: .9rem; align-items: center; margin: 0; }
 .medals p { font-size: .92rem; line-height: 1.35; }
 .medals .meter { height: 6px; }
+.medals .tap, .medal-info { display: none; }
 .medal { color: #0b1a20; }
 .medal .cut { fill: var(--cut); }
 .medal.bronze { --cut: #d99763; }
@@ -420,10 +421,27 @@ dialog li { margin-top: .3rem; }
   .face.big { width: 70px; height: 70px; }
   .juror { width: 5.5rem; }
   dialog { padding: 1.1rem 1rem; }
+  dialog.wide { padding-bottom: 0; } /* so the medal bar can sit on the very edge */
+  .ends { padding-bottom: 1.1rem; }
   .scores .meter { min-width: 2.5rem; }
   .scores td:last-child:has(.meter) { padding-right: 0; }
   .tiles { grid-template-columns: 1fr 1fr; }
   .titles { grid-template-columns: repeat(3, 1fr); }
+  /* Achievements become a grid of medals, with the details of the chosen one in a bar that stays in view. */
+  .cabinet .medals { grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); gap: .5rem; }
+  .cabinet .medals li { position: relative; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: .35rem; padding: .5rem .2rem; border-radius: 10px; text-align: center; }
+  .cabinet .medals li { scroll-margin-block: 1rem 11rem; } /* keeps a tapped medal clear of the bar */
+  .cabinet .medals .medal { width: 58px; }
+  .cabinet .medals li > div { width: 100%; }
+  .cabinet .medals b { display: block; font-size: .86rem; line-height: 1.2; }
+  .cabinet .medals .locked b { color: var(--soft); font-weight: 500; }
+  .cabinet .medals p { display: none; }
+  .cabinet .medals .meter { height: 5px; width: 70%; margin: .35rem auto 0; }
+  .medals .tap { display: block; position: absolute; inset: 0; border: 0; border-radius: 10px; background: none; }
+  .medals .tap[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--gold); }
+  .medal-info { position: sticky; bottom: 0; z-index: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .9rem; align-items: center; margin: .8rem -1rem 0; padding: .8rem 1rem; min-height: 6.4rem; background: var(--panel-2); border-block: 1px solid var(--line); box-shadow: 0 -8px 16px #0006; }
+  .medal-info .medal { width: 60px; }
+  .medal-info > p { grid-column: 1 / -1; }
   .juror .count { right: .2rem; }
   .jurors { gap: 1rem .8rem; }
 }
