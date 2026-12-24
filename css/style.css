@@ -31,7 +31,8 @@ button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--act); outline-offset: 2px; }
 .bar :focus-visible { outline-color: var(--light); }
-main { outline: none; flex: 1; width: 100%; max-width: 76rem; margin: 0 auto; padding: 1.5rem 1rem 2.5rem; }
+main:focus-visible { outline: none; } /* focused by script on each new screen, not by the player */
+main { flex: 1; width: 100%; max-width: 76rem; margin: 0 auto; padding: 1.5rem 1rem 2.5rem; }
 
 /* Top bar: the eclipse and the two tracks */
 .bar { background: var(--ink); color: #f2f5f3; }

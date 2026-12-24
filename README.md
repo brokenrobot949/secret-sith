@@ -2,6 +2,8 @@
 
 One of the Jedi on watch tonight is a Sith. Find out who before the Shadow covers the temple.
 
+**[Play it in your browser](https://brokenrobot949.github.io/secret-sith/)**
+
 Secret Sith is a hidden-traitor deduction game for 5 to 8 players. Play alone against bots, or pass one device around the table. It runs in any modern browser with nothing to install.
 
 ![The tribunal: bots argue over the record of which chambers went Dark](docs/screenshot.jpg)
@@ -17,9 +19,9 @@ The [full rules](docs/RULES.md) include how to play at a table with an ordinary 
 
 ## Play it
 
-Download the project and open `index.html`.
+Go to **https://brokenrobot949.github.io/secret-sith/**, or download the project and open `index.html` to play offline.
 
-To host it on GitHub Pages, go to **Settings → Pages** in the repository, choose **Deploy from a branch**, and pick `main` and `/ (root)`.
+The site is served by GitHub Pages from the `main` branch, so anything pushed there goes live.
 
 ## Work on it
 
