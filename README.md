@@ -1,0 +1,42 @@
+# Secret Sith
+
+One of the Jedi on watch tonight is a Sith. Find out who before the Shadow covers the temple.
+
+Secret Sith is a hidden-traitor deduction game for 5 to 8 players. Play alone against bots, or pass one device around the table. It runs in any modern browser with nothing to install.
+
+![The tribunal: bots argue over the record of which chambers went Dark](docs/screenshot.jpg)
+
+## How it works
+
+- Each vigil, the Warden sends everyone to guard the temple in small groups.
+- Everyone secretly plays a card: **Light** to keep watch, **Search** to look at a chambermate's card, or, if you are a Sith, **Dark** to sabotage.
+- The temple adds one random omen to every chamber, so a Dark card might be a traitor or just bad luck.
+- Then the Council argues. It gets **one conviction**, and that ends the game, right or wrong.
+
+The [full rules](docs/RULES.md) include how to play at a table with an ordinary deck of cards. The [design notes](docs/DESIGN.md) cover how the game was balanced and what still needs work.
+
+## Play it
+
+Download the project and open `index.html`.
+
+To host it on GitHub Pages, go to **Settings → Pages** in the repository, choose **Deploy from a branch**, and pick `main` and `/ (root)`.
+
+## Work on it
+
+The game is plain HTML, CSS and JavaScript with no dependencies. Node 22 or newer runs the tests and the simulator.
+
+| File | What it does |
+|---|---|
+| `js/engine.js` | Rules and balance numbers |
+| `js/bots.js` | Computer players |
+| `js/ui.js`, `css/style.css` | The browser table |
+| `tools/simulate.js` | Plays thousands of bot games to check balance |
+
+```
+node --test
+node tools/simulate.js 2000
+```
+
+## Legal
+
+This is an unofficial, non-commercial fan game. It is not affiliated with or endorsed by Lucasfilm or Disney, who own the Jedi and Sith names. The rules, characters, art and text are original.
