@@ -18,6 +18,14 @@ Secret Sith is a hidden-traitor deduction game for 5 to 8 players. Play alone ag
 
 The [full rules](docs/RULES.md) include how to play at a table with pens and paper. The [design notes](docs/DESIGN.md) cover how the game was balanced and what still needs work.
 
+## Your player
+
+Every finished game goes into your records: games played, how often you win as a Jedi and as a Sith, how many times you have played each card, and more. Games also earn experience. You start as an Initiate and rise through Padawan, Knight, Master and Council Master to Grand Master, with 25 achievements to find on the way.
+
+Your player name stays the same from game to game. Your Jedi's name can change every time.
+
+Records are kept in your browser and are never sent anywhere. They do not follow you to another device, and clearing the site's data erases them.
+
 ## Play it
 
 Go to **https://brokenrobot949.github.io/secret-sith/**, or download the project and open `index.html` to play offline.
@@ -33,6 +41,7 @@ The game is plain HTML, CSS and JavaScript with no dependencies. Node 22 or newe
 | `js/engine.js` | Rules and balance numbers |
 | `js/bots.js` | Computer players |
 | `js/names.js` | Random name generator |
+| `js/profile.js` | Records, experience, titles and achievements |
 | `js/ui.js`, `css/style.css` | The browser table |
 | `js/art.js` | Every picture, drawn as SVG in code |
 | `js/fx.js` | Sparks and smoke |
@@ -47,4 +56,4 @@ node tools/simulate.js 2000
 
 ## Legal
 
-This is an unofficial, non-commercial fan game. It is not affiliated with or endorsed by Lucasfilm or Disney, who own the Jedi and Sith names. The rules, characters, art and text are original.
+This is an unofficial, non-commercial fan game. It is not affiliated with or endorsed by Lucasfilm or Disney, who own the names Jedi, Sith and Padawan. The rules, characters, art and text are original.

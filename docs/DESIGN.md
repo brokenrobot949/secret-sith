@@ -77,6 +77,26 @@ The numbers to adjust are at the top of [`js/engine.js`](../js/engine.js). Chang
 
 Each bot considers every possible set of Sith and scores how well it explains the public record. It then blurs the answer with its own hunches and temperament, so bots disagree with each other. A bot only receives what a person in its seat could know, which is what `viewFor()` in the engine is for. A test checks that hidden roles and cards stay out of it.
 
+## Experience and achievements
+
+Titles should come early and then slow down. The first game often makes you a Padawan, and Grand Master takes a little over a hundred. These are the middle results from 60 simulated players, each a bot in seat 1:
+
+| Games finished | Level | Title | Achievements |
+|---|---|---|---|
+| 1 | 2 | Padawan | 3 |
+| 5 | 4 | Padawan | 6 |
+| 10 | 6 | Knight | 11 |
+| 25 | 10 | Master | 17 |
+| 50 | 14 | Master | 22 |
+| 100 | 19 | Council Master | 23 |
+| 150 | 23 | Grand Master | 24 |
+
+A win as a Sith pays more than a win as a Jedi, because the Sith win less often. A loss still pays a little. The small bonuses go to playing well (a Ward that held, a vote that named a Sith) and never to just playing a card, so there is no reason to waste one. A Sith gets no bonus for Jedi work, such as voting for a fellow Sith.
+
+Achievements are worked out from the list of finished games, so a new one added to `MEDALS` in [`js/profile.js`](../js/profile.js) is also given for games already played. In the simulation every one of the 25 was earned by somebody within 150 games. The two hardest, Clean Hands and Sharp Eyes, were still missing for about a third of the players.
+
+Only finished games count. When people share a device, the start screen asks whose records the game is for, because the browser holds one player.
+
 ## The look
 
 The sky is the scoreboard. The moon covers a little more of the sun with every step of Shadow, and one lantern on the bridge lights for each step of Light, so the state of the game reads from across a room. The same numbers are written out under the picture.
@@ -85,4 +105,4 @@ Animation is saved for the moments that carry tension: turning your role over, o
 
 ## Theme and names
 
-The premise uses two words from Star Wars, *Jedi* and *Sith*, which are trademarks of Lucasfilm. The rules, characters, temple, artwork and text were made for this game, and no characters, logos, images or quotes from the films are used. Please keep new contributions to that standard, and keep the project non-commercial.
+The game uses three words from Star Wars: *Jedi*, *Sith* and *Padawan*. They belong to Lucasfilm. The rules, characters, temple, artwork and text were made for this game, and no characters, logos, images or quotes from the films are used. Please keep new contributions to that standard, and keep the project non-commercial.

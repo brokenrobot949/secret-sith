@@ -34,6 +34,9 @@
       ${lin('a-ward', [[0, '#5fa8ea'], [1, '#17406f']], 0.4)}
       ${lin('a-beacon', [[0, '#ff9a4a'], [1, '#b8321c']], 0.3)}
       ${rad('a-void', [[0, '#ff5fa8', 1], [0.45, '#7a1650', 1], [1, '#12030e', 1]])}
+      ${lin('a-bronze', [[0, '#f0b98a'], [0.5, '#b86f3c'], [1, '#7a3f1c']], 0.6)}
+      ${lin('a-silver', [[0, '#f4fafc'], [0.5, '#a9bcc4'], [1, '#6a808a']], 0.6)}
+      ${lin('a-iron', [[0, '#45626b'], [1, '#22383f']], 0.6)}
       ${lin('a-glass', [[0, '#d8efe6'], [1, '#7fb3ab']], 0.5)}
       ${lin('a-back', [[0, '#1f4a57'], [1, '#0b1c23']], 0.5)}
       ${lin('a-wall', [[0, '#275562'], [1, '#0f262e']])}
@@ -207,6 +210,45 @@
   // Loyal: a clear sun. Traitor: the same sun, covered.
   const role = (sith) => `<svg class="cardface" viewBox="0 0 100 140" aria-hidden="true"><rect width="100" height="140" rx="9" fill="url(#${sith ? 'a-plum' : 'a-back'})"/><g>${burst(20, 0, 100, sith ? '#c24a8b' : '#ffd977', 0.28)}</g>${frame(sith ? '#d9669f' : '#f5b733')}<circle cx="50" cy="62" r="46" fill="url(#${sith ? 'a-corona' : 'a-halo'})"/><circle cx="50" cy="62" r="25" fill="url(#a-sun)"/>${sith ? '<circle cx="50" cy="62" r="24.500" fill="#0c0309"/><path d="M66 45a24 24 0 0 1 7 11" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/>' : ''}${word(sith ? 'Sith' : 'Jedi', sith ? '#ffd3e6' : '#ffe9b0')}</svg>`;
 
+  // ---------- ranks and achievements ----------
+  // A rank is the sun coming out from behind the moon: a sliver for an Initiate, all of it for a Grand Master.
+  const RANKS = [
+    { metal: 'iron', apart: 9 }, { metal: 'bronze', apart: 17 }, { metal: 'bronze', apart: 25 }, { metal: 'silver', apart: 33 }, { metal: 'silver', apart: 41 }, { metal: 'gold', apart: 48 }, // no moon left
+  ];
+  function rank(k) {
+    const { metal, apart } = RANKS[k];
+    const R = 24;
+    const half = f1(Math.sqrt(R * R - (apart * apart) / 4));
+    const x = f1(-apart / 2);
+    const lit = `M${x} -${half}A${R} ${R} 0 1 1 ${x} ${half}A${R} ${R} 0 0 0 ${x} -${half}Z`;
+    const rays = k < 2 ? '' : range(8 + k * 4).map((i) => `<path d="M-2.200-27 0-${i % 2 ? 33 : 32 + k * 1.6} 2.200-27Z" transform="rotate(${f1((i * 360) / (8 + k * 4))})" fill="#ffd36b"/>`).join('');
+    const studs = range(k + 1).map((i) => { const a = ((i - k / 2) * 17 * Math.PI) / 180; return `<circle cx="${f1(50 + 44.5 * Math.sin(a))}" cy="${f1(50 + 44.5 * Math.cos(a))}" r="2.600" fill="#0b1a20"/>`; }).join('');
+    return `<svg class="rank" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="url(#a-${metal})"/><circle cx="50" cy="50" r="40" fill="#0b1c23"/><circle cx="50" cy="50" r="40" fill="url(#a-halo)" opacity="${f1(0.3 + k * 0.14)}"/><g transform="translate(50 50) rotate(32)">${rays}<circle r="${R}" fill="#05090d" stroke="#ffe9b0" stroke-width="1.200"/>${half ? `<path d="${lit}" fill="url(#a-sun)"/>` : `<circle r="${R}" fill="url(#a-sun)"/>`}</g>${studs}</svg>`;
+  }
+
+  const ICONS = {
+    lantern: '<path d="M39 34h22l5 26-7 12H41l-7-12z"/><path d="M42 34q8-15 16 0" fill="none" stroke="currentColor" stroke-width="4"/><path class="cut" d="M50 41c8 8 8 13 5 18-2 4-8 4-10 0-3-5 0-9 5-18Z"/>',
+    moon: '<path d="M60 26a26 26 0 1 0 14 34A22 22 0 0 1 60 26Z"/><circle cx="68" cy="36" r="2.500"/><circle cx="76" cy="46" r="1.800"/>',
+    tower: '<path d="M36 74V44h28v30z"/><path d="M31 45h38L50 22z"/><path d="M27 74h46v5H27z"/><path class="cut" d="M46 74V62q4-6 8 0v12zM47 56v-6q3-4 6 0v6z"/>',
+    sun: `<circle cx="50" cy="50" r="14"/>${range(12).map((i) => `<path d="M47-22h6l-3-8z" transform="translate(0 50) rotate(${i * 30} 50 0)"/>`).join('')}`,
+    mask: '<path d="M26 38q24-14 48 0c2 20-8 36-24 38-16-2-26-18-24-38Z"/><path class="cut" d="M33 47q8-5 14 3-8 6-14-3ZM67 47q-8-5-14 3 8 6 14-3ZM41 62q9 6 18 0-9 10-18 0Z"/>',
+    vote: '<path d="M30 54h40v22H30z"/><path class="cut" d="M39 58h22v4H39z"/><path d="M40 26h20v28H40z" transform="rotate(8 50 40)"/><path class="cut" d="m45 40 4 5 8-10" style="fill:none;stroke:var(--cut);stroke-width:3.500"/>',
+    star: '<path d="m50 24 7.600 17 18.400 2-13.800 12.500L66 74 50 64.500 34 74l3.800-18.500L24 43l18.400-2z"/>',
+    bolt: '<path d="M56 22 32 54h15l-4 25 25-34H53z"/>',
+    crescent: '<circle cx="50" cy="50" r="24" opacity=".35"/><path d="M58 27.500a24 24 0 0 1-22 42A26 26 0 0 0 58 27.500Z"/>',
+    eye: '<path d="M22 50q28-32 56 0-28 32-56 0Z"/><circle class="cut" cx="50" cy="50" r="11"/><circle cx="50" cy="50" r="5"/>',
+    shield: '<path d="M50 22c9 7 17 9 25 9 1 25-7 40-25 49-18-9-26-24-25-49 8 0 16-2 25-9Z"/><path class="cut" d="M50 31v39c11-7 17-17 17.500-32-6-1-11-3-17.500-7Z" opacity=".55"/>',
+    torch: '<path d="M44 78 41 50h18l-3 28z"/><path d="M35 42h30l-5 9H40z"/><path d="M50 16c11 11 13 18 9 24H41c-4-6 0-12 9-24Z"/>',
+    veil: '<circle cx="56" cy="50" r="22" opacity=".4"/><path d="M26 24h34c-10 10-4 20-10 28s-6 18-24 26z"/>',
+    eclipse: `${range(16).map((i) => `<path d="M48-23h4l-2-8z" transform="translate(0 50) rotate(${i * 22.5} 50 0)"/>`).join('')}<circle cx="50" cy="50" r="20"/><circle class="cut" cx="50" cy="50" r="16"/>`,
+    hand: '<path d="M34 52V34q0-4 3.500-4t3.500 4v-7q0-4 3.500-4t3.500 4v-3q0-4 3.500-4t3.500 4v5q0-4 3.500-4t3.500 4v23l5-7q3-4 6-1.500t.500 6L64 72q-4 6-12 6-18 0-18-18z"/>',
+    flame: '<path d="M52 18c4 14 20 20 18 40-1 13-10 21-20 21s-20-8-20-21c0-9 6-14 9-22 4 3 6 7 7 11 5-8 7-17 6-29Z"/><path class="cut" d="M50 52c6 7 9 11 7 18-2 6-12 6-14 0-2-7 2-10 7-18Z"/>',
+    seats: `<circle cx="50" cy="50" r="13"/>${range(8).map((i) => `<circle cx="50" cy="25" r="5.500" transform="rotate(${i * 45} 50 50)"/>`).join('')}`,
+    cards: '<rect x="28" y="32" width="24" height="36" rx="4" transform="rotate(-16 40 50)" opacity=".55"/><rect x="38" y="29" width="24" height="38" rx="4" opacity=".8"/><rect x="49" y="32" width="24" height="36" rx="4" transform="rotate(16 60 50)"/>',
+    hourglass: '<path d="M31 24h38v6H31zM31 70h38v6H31z"/><path d="M35 31h30c0 11-6 14-11 19 5 5 11 8 11 19H35c0-11 6-14 11-19-5-5-11-8-11-19Z"/><path class="cut" d="M41 66q9-13 18 0z"/>',
+  };
+  const medal = (icon, metal) => `<svg class="medal ${metal}" viewBox="0 0 100 100" aria-hidden="true"><path d="${range(24).map((i) => { const a = (i * Math.PI) / 12; const r = i % 2 ? 45 : 49; return `${i ? 'L' : 'M'}${f1(50 + r * Math.cos(a))} ${f1(50 + r * Math.sin(a))}`; }).join('')}Z" fill="url(#a-${metal})"/><circle cx="50" cy="50" r="38" fill="none" stroke="#0b1a20" stroke-opacity=".35" stroke-width="2"/><g fill="currentColor">${ICONS[icon]}</g></svg>`;
+
   // ---------- the title, drawn as letters ----------
   function wordmark() {
     const G = {
@@ -223,5 +265,5 @@
     return `<svg class="wordmark" viewBox="-2 0 ${x} 68" role="img" aria-label="Secret Sith">${out}</svg>`;
   }
 
-  return { PEOPLE, ROOMS, CARDS, defs, scene, room, portrait, card, role, wordmark };
+  return { PEOPLE, ROOMS, CARDS, RANKS, ICONS, defs, scene, room, portrait, card, role, rank, medal, wordmark };
 });

@@ -5,12 +5,13 @@
  */
 (function () {
   'use strict';
-  const { engine, bots, names: namer, art, fx } = window.SecretSith;
+  const { engine, bots, names: namer, profile, art, fx } = window.SecretSith;
   const $ = (sel, el) => (el || document).querySelector(sel);
   const app = $('#app');
   const bar = $('#bar');
   const hud = $('#hud');
   const rules = $('#rules');
+  const records = $('#records');
   const root = document.documentElement;
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -32,9 +33,27 @@
   };
   const MARKS = ['Unsure', 'Trust', 'Suspect'];
 
-  const setup = { mode: 'solo', count: 6, you: '', seats: CAST.map((_, i) => ({ name: '', human: i < 3 })) };
+  // `me` is the seat whose games go into the records when several people share the device.
+  const setup = { mode: 'solo', count: 6, you: '', me: 0, seats: CAST.map((_, i) => ({ name: '', human: i < 3 })) };
   let game = null;
   let ui = null;
+
+  // ---------- the player's records ----------
+  // The player is the person at the keyboard. Their Jedi's name can be different in every game.
+  const storage = (() => { try { return window.localStorage; } catch (e) { return null; } })();
+  let player = profile.load(storage);
+  let kept = !!storage; // false once the browser has refused to save
+  function change(edit) {
+    if (kept) player = profile.load(storage); // another tab may have finished a game since
+    const result = edit(player);
+    kept = profile.save(storage, player);
+    return result;
+  }
+  function recordGame() {
+    if (ui.recorded || ui.me === null) return;
+    ui.recorded = true;
+    ui.gain = change((p) => profile.addGame(p, profile.summarise(game, ui.me, Date.now())));
+  }
 
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const name = (i) => esc(game.players[i].name);
@@ -83,7 +102,7 @@
     if (bar.dataset.key !== key) {
       bar.dataset.key = key;
       bar.className = game ? 'sky' : 'sky home';
-      bar.innerHTML = `<div class="panorama">${art.scene(lanterns)}</div><div class="bar-in">${game ? `<h1>${art.wordmark()}</h1>` : ''}<span class="spacer"></span>${game ? '<button type="button" data-do="rules">How to play</button><button type="button" data-do="quit">New game</button>' : ''}</div>`;
+      bar.innerHTML = `<div class="panorama">${art.scene(lanterns)}</div><div class="bar-in">${game ? `<h1>${art.wordmark()}</h1>` : ''}<span class="spacer"></span>${game ? '<button type="button" data-do="rules"><span class="long">How to play</span><span class="short">Rules</span></button><button type="button" data-do="records">Records</button><button type="button" data-do="quit">New game</button>' : ''}</div>`;
     }
     // At the end the sky tells you who won, whatever the tracks say.
     const ending = game && ui.step === 'over' ? game.winner : null;
@@ -270,20 +289,83 @@
       return wrap(`<div class="curtain${won ? '' : ' sith'}"><h2>${mine}The ${won ? 'Jedi hold the temple' : 'Sith take the temple'}</h2><p class="lede">${why} ${sith.length === 1 ? 'The Sith was:' : 'The Sith were:'}</p>
         <div class="culprits">${sith.map((i) => `<div class="who" style="width:9rem">${face(i, 'big is-sith')}<span class="name" style="font-size:1.05rem"><b>${name(i)}</b>${isYou(i) ? ' (you)' : ''}</span></div><div class="played">${game.secrets.map((v, k) => `<figure>${art.card(v[i])}<figcaption>Vigil ${k + 1}<span class="sr">: ${CARD_NAME[v[i]]}</span></figcaption></figure>`).join('')}</div>`).join('')}</div>
         <button class="go" type="button" data-do="again">Play again with this table</button></div>
-        ${last.vote ? `<div class="panel stack"><h3>The final vote</h3>${votes()}</div>` : ''}<div class="panel"><p>The record now shows who really sabotaged, and when.</p></div>`);
+        ${ui.gain ? gained(ui.gain) : ''}${last.vote ? `<div class="panel stack"><h3>The final vote</h3>${votes()}</div>` : ''}<div class="panel"><p>The record now shows who really sabotaged, and when.</p></div>`);
     },
   };
 
+  // ---------- the player's rank, records and achievements ----------
+  const pct = (part, whole) => (whole ? Math.round((100 * part) / whole) : 0);
+  const rate = (s) => (s.played ? `${pct(s.won, s.played)}%` : '&ndash;');
+  const meter = (share, label, kind) => `<span class="meter ${kind || ''}" role="img" aria-label="${label}"><i style="width:${share}%"></i></span>`;
+  const medalFace = (m) => art.medal(m.icon, player.medals[m.id] ? m.metal : 'iron');
+  const callsign = () => esc(player.name) || 'You';
+  const rankLine = (r) => `<b class="title">${r.title}</b> <span class="soft">Level&nbsp;${r.level}</span>`;
+  const toNext = (r) => `${r.into} of ${r.span} XP to level ${r.level + 1}`;
+  const nameField = (id) => `<div class="field"><label for="${id}">Player name</label><input type="text" id="${id}" name="player" maxlength="${profile.NAME_LENGTH}" autocomplete="off" placeholder="What should we call you?" value="${esc(player.name)}"></div>`;
+
+  function playerCard() {
+    const r = profile.standing(player);
+    const earned = Object.keys(player.medals).length;
+    return `<form class="panel player" data-form="player">${art.rank(r.rank)}<div class="stack">${nameField('player')}
+      <div><p>${rankLine(r)}</p>${meter(pct(r.into, r.span), toNext(r))}<p class="soft">${toNext(r)}</p></div>
+      <div class="row"><button class="plain" type="button" data-do="records">Records and achievements</button><span class="soft">${earned} of ${profile.MEDALS.length} earned</span></div></div></form>`;
+  }
+
+  // What the game that just ended was worth. Only the first drawing of the end screen moves the bar.
+  function gained({ before, after, lines, medals }) {
+    const total = after.xp - before.xp;
+    const up = after.level > before.level;
+    const promoted = after.rank > before.rank;
+    return `<section class="panel stack gain" aria-labelledby="gain"><div class="gain-top">${art.rank(after.rank)}<div><h3 id="gain">${callsign()} earned ${total} XP</h3>
+        <p>${promoted ? `<b class="title">New title: ${after.title}!</b> <span class="soft">Level&nbsp;${after.level}</span>` : `${rankLine(after)}${up ? ' <b class="title">Level up!</b>' : ''}`}</p>
+        <span class="meter${up ? ' wraps' : ''}" role="img" aria-label="${toNext(after)}" style="--from:${pct(before.into, before.span)}%"><i style="width:${pct(after.into, after.span)}%"></i></span><p class="soft">${toNext(after)}</p></div></div>
+      <ul class="xp">${lines.map((e) => `<li><span>${e.label}${e.times > 1 ? ` &times;${e.times}` : ''}</span><b>+${e.xp}</b></li>`).join('')}${medals.length ? `<li><span>${plural(medals.length, 'new achievement')}</span><b>+${medals.reduce((t, m) => t + profile.MEDAL_XP[m.metal], 0)}</b></li>` : ''}</ul>
+      ${medals.length ? `<ul class="medals">${medals.map((m, n) => `<li class="won" style="--n:${n}">${medalFace(m)}<div><b>${m.name}</b><p class="soft">${m.text}</p></div></li>`).join('')}</ul>` : ''}</section>`;
+  }
+
+  function drawRecords() {
+    const r = profile.standing(player);
+    const s = profile.stats(player.games);
+    const tile = (value, label) => `<div class="tile"><b>${value}</b><span>${label}</span></div>`;
+    const row = (label, kind, x) => `<tr><th scope="row">${label}</th><td>${x.played}</td><td>${x.won}</td><td>${rate(x)}</td><td>${meter(pct(x.won, x.played), x.played ? `Won ${pct(x.won, x.played)}%` : 'No games yet', kind)}</td></tr>`;
+    const fact = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+    const ENDS = { convicted: 'Sith convicted', light: 'Light track filled', wrongConviction: 'Loyal Jedi convicted', shadow: 'Shadow track filled' };
+    const medal = (m) => {
+      const got = player.medals[m.id];
+      const now = Math.min(m.goal, m.value(player.games));
+      const state = got ? `Earned ${day(got)}` : m.goal > 1 ? `${now} of ${m.goal}` : 'Not earned yet';
+      return `<li class="${got ? 'won' : 'locked'}">${medalFace(m)}<div><b>${m.name}</b><p>${m.text}</p>${!got && m.goal > 1 ? meter(pct(now, m.goal), state) : ''}<p class="soft">${state} &middot; ${profile.MEDAL_XP[m.metal]} XP</p></div></li>`;
+    };
+    const titles = profile.TITLES.map(([level, title], k) => `<li class="${k <= r.rank ? 'won' : 'locked'}"${k === r.rank ? ' aria-current="true"' : ''}>${art.rank(k)}<b>${title}</b><span class="soft">Level&nbsp;${level}</span></li>`).join('');
+    const recent = player.games.slice(-10).reverse();
+    records.innerHTML = `<div class="row"><h2 id="records-title" style="flex:1">Records</h2><button type="button" class="plain" data-do="close">Close</button></div>
+      ${kept ? '' : '<p class="warn">This browser is not letting the page save anything, so these records will be gone when you close it.</p>'}
+      <form class="player" data-form="player">${art.rank(r.rank)}<div class="stack">${nameField('player-2')}<div><p>${rankLine(r)}</p>${meter(pct(r.into, r.span), toNext(r))}<p class="soft">${toNext(r)}${r.next ? `. ${r.next[1]} at level ${r.next[0]}.` : ''}</p></div></div></form>
+      <ol class="titles">${titles}</ol>
+      <div class="tiles">${tile(s.all.played, 'Games played')}${tile(rate(s.all), 'Games won')}${tile(s.streak.now, 'Current win streak')}${tile(s.streak.best, 'Best win streak')}</div>
+      <h3>By side and table</h3><div class="scroll"><table class="scores"><thead><tr><th scope="col"><span class="sr">Games</span></th><th scope="col">Played</th><th scope="col">Won</th><th scope="col">Win rate</th><th scope="col"><span class="sr">Win rate as a bar</span></th></tr></thead>
+        <tbody>${row('As a Jedi', '', s.jedi)}${row('As a Sith', 'rose', s.sith)}</tbody><tbody>${s.sizes.map((x) => row(`${x.players} players`, 'plainly', x)).join('')}</tbody></table></div>
+      <h3>Cards you have played</h3><ul class="tallies">${profile.CARDS.map((k) => `<li>${art.card(k)}<b>${s.cards[k]}</b><span class="sr">${CARD_NAME[k]}</span></li>`).join('')}</ul>
+      <h3>How your games ended</h3><dl class="facts">${Object.keys(ENDS).map((k) => fact(ENDS[k], s.reasons[k])).join('')}</dl>
+      <h3>Along the way</h3><dl class="facts">${fact('Votes that named a Sith, as a Jedi', `${s.hits} of ${s.jediVotes}`)}${fact('Wards that held', s.wards)}${fact('Beacons that lit a chamber', s.beacons)}${fact('Searches that found sabotage', s.finds)}${fact('Searchers fooled by your Veil', s.fooled)}${fact('Vigils kept', s.vigils)}${fact('Quickest win', s.quickest ? plural(s.quickest, 'vigil') : '&ndash;')}${fact('Longest game', s.longest ? plural(s.longest, 'vigil') : '&ndash;')}</dl>
+      <h3>Achievements: ${Object.keys(player.medals).length} of ${profile.MEDALS.length}</h3><ul class="medals">${profile.MEDALS.map(medal).join('')}</ul>
+      ${recent.length ? `<h3>Latest games</h3><div class="scroll"><table class="scores"><thead><tr><th scope="col">Date</th><th scope="col">Side</th><th scope="col">Result</th><th scope="col">Players</th><th scope="col">Vigils</th><th scope="col">XP</th></tr></thead><tbody>${recent.map((g) => `<tr><th scope="row">${day(g.at)}</th><td>${g.side === 'jedi' ? 'Jedi' : 'Sith'}</td><td>${g.won ? '<b>Won</b>' : 'Lost'}</td><td>${g.players}</td><td>${g.vigils}</td><td>${g.xp}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      <div class="row ends"><p class="soft">Kept in this browser only. Clearing its site data erases them.</p>${player.games.length ? '<button type="button" class="plain" data-do="erase">Erase my records</button>' : ''}</div>`;
+  }
+  const day = (at) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
   function home() {
     const seat = (i) => `<div>${face(i, 'small')}<input type="text" name="n${i}" maxlength="18" aria-label="Name for seat ${i + 1}" placeholder="${CAST[i]}" value="${esc(setup.seats[i].name)}"><button class="plain dice" type="button" data-do="name" data-field="n${i}" aria-label="Random name for seat ${i + 1}" title="Random name">${DICE}</button><select name="h${i}" aria-label="Seat ${i + 1} is played by"><option value="1"${setup.seats[i].human ? ' selected' : ''}>Person</option><option value=""${setup.seats[i].human ? '' : ' selected'}>Bot</option></select></div>`;
+    const people = setup.seats.slice(0, setup.count).flatMap((s, i) => (s.human ? [i] : []));
+    const mine = `<div class="field"><label for="me">Whose records does this game count for?</label><select id="me" name="me"><option value="">Nobody</option>${people.map((i) => `<option value="${i}"${setup.me === i ? ' selected' : ''}>${callsign()}, in seat ${i + 1}</option>`).join('')}</select></div>`;
     const radio = (field, value, label) => `<label><input type="radio" name="${field}" value="${value}"${String(setup[field]) === String(value) ? ' checked' : ''}>${label}</label>`;
     return `<div class="home-grid"><div class="stack"><h1>${art.wordmark()}</h1><h2>${engine.SETUPS[setup.count].sith === 1 ? 'One of the Jedi on watch tonight is a Sith.' : 'Two of the Jedi on watch tonight are Sith.'}</h2><p class="lede">Send people to guard the temple in small groups. When a chamber goes Dark, was it a bad omen or a traitor? The Council gets one conviction, so be sure.</p>
       <div class="cast" aria-hidden="true">${CAST.slice(0, setup.count).map((_, i) => face(i)).join('')}</div></div>
       <form class="panel stack" data-form="start"><fieldset class="choice"><legend>How are you playing?</legend><div class="chips">${radio('mode', 'solo', 'Alone, with bots')}${radio('mode', 'pass', 'Together, passing one device')}</div></fieldset>
       <fieldset class="choice"><legend>Seats at the table</legend><div class="chips">${[5, 6, 7, 8].map((n) => radio('count', n, n)).join('')}</div></fieldset>
       <p class="soft">${engine.SETUPS[setup.count].sith === 1 ? 'One Sith hides at this table.' : 'Two Sith hide at this table, and they know each other.'}</p>
-      ${setup.mode === 'solo' ? `<div class="field"><label for="you">Your name</label><div class="with-dice"><input type="text" id="you" name="you" maxlength="18" value="${esc(setup.you)}" placeholder="${CAST[0]}"><button class="plain dice" type="button" data-do="name" data-field="you">${DICE} Random name</button></div></div>` : `<div class="seatlist">${Array.from({ length: setup.count }, (_, i) => seat(i)).join('')}</div>`}
-      <div class="row"><button class="go" type="submit">Take your seats</button><button class="plain" type="button" data-do="rules">How to play</button></div></form></div>`;
+      ${setup.mode === 'solo' ? `<div class="field"><label for="you">Your Jedi's name this game</label><div class="with-dice"><input type="text" id="you" name="you" maxlength="18" value="${esc(setup.you)}" placeholder="${CAST[0]}"><button class="plain dice" type="button" data-do="name" data-field="you">${DICE} Random name</button></div></div>` : `<div class="seatlist">${Array.from({ length: setup.count }, (_, i) => seat(i)).join('')}</div>${mine}`}
+      <div class="row"><button class="go" type="submit">Take your seats</button><button class="plain" type="button" data-do="rules">How to play</button></div></form>${playerCard()}</div>`;
   }
 
   function drawRules() {
@@ -324,6 +406,7 @@
   function turnTo(step) {
     run += 1;
     if (step) ui.step = step;
+    if (step === 'over') recordGame();
     ui.open = false;
     ui.turned = false;
     if (calm.matches) {
@@ -340,6 +423,7 @@
     if (step === 'reveal' && !ui.revealed) playReveal();
     if (step === 'counting') playCount();
     if (step === 'verdict') playVerdict();
+    if (step === 'over') playGain();
   }
 
   // ---------- animation ----------
@@ -459,11 +543,27 @@
     if (mine === run) turnTo('over');
   }
 
+  // Let the ending land first, then mark a new title or achievement.
+  async function playGain() {
+    const mine = run;
+    if (!ui.gain) return;
+    const { before, after, medals } = ui.gain;
+    if (after.rank > before.rank) {
+      await pause(1100);
+      if (mine === run) banner(after.title, `${callsign()} reached level ${after.level}`);
+    }
+    if (medals.length || after.rank > before.rank) {
+      await pause(700);
+      if (mine === run) fx.burst($('.gain .rank'), 'light');
+    }
+  }
+
   // ---------- running the game ----------
-  function begin(names, isHuman) {
+  // `me` is the seat this game is recorded for, or null for nobody.
+  function begin(names, isHuman, me) {
     const rng = engine.makeRng((Math.random() * 2 ** 32) >>> 0);
     game = engine.createGame({ names, humans: isHuman, rng });
-    ui = { step: 'roles', queue: [], open: false, turned: false, revealed: true, shown: { light: 0, shadow: 0 }, draft: [], room: 0, talk: [], form: {}, marks: names.map(() => 0), minds: names.map(() => bots.createMind(names.length, rng)), rng };
+    ui = { me, recorded: false, gain: null, step: 'roles', queue: [], open: false, turned: false, revealed: true, shown: { light: 0, shadow: 0 }, draft: [], room: 0, talk: [], form: {}, marks: names.map(() => 0), minds: names.map(() => bots.createMind(names.length, rng)), rng };
     ui.queue = humans();
     turnTo();
   }
@@ -521,12 +621,22 @@
 
   const DO = {
     rules: drawRules,
-    close: () => rules.close(),
+    records: () => { drawRecords(); records.showModal(); records.scrollTop = 0; },
+    erase: () => {
+      if (!window.confirm('Erase your games, level and achievements? This cannot be undone.')) return;
+      change((p) => { p.games = []; p.medals = {}; });
+      if (ui) ui.gain = null;
+      if (!game || ui.step === 'over') draw();
+      drawRecords();
+      $('[data-do=close]', records).focus(); // the button that had the focus is gone
+    },
+    close: () => $('dialog[open]').close(),
     quit: () => {
       if (game.phase !== 'over' && !window.confirm('Leave this game? It will not be saved.')) return;
+      if (game.phase === 'over') recordGame(); // left while the last votes were still being counted
       game = null; ui = null; run += 1; draw();
     },
-    again: () => begin(game.players.map((p) => p.name), game.players.map((p) => p.human)),
+    again: () => begin(game.players.map((p) => p.name), game.players.map((p) => p.human), ui.me),
     open: () => { ui.open = true; draw('1'); focusTop(); },
     turn: () => { ui.turned = true; draw('turn'); focusTop(); },
     skip: () => ({ reveal: finishReveal, counting: afterCount, verdict: () => turnTo('over') })[ui.step](),
@@ -585,33 +695,47 @@
     const b = e.target.closest('[data-do]');
     if (b && !b.disabled) DO[b.dataset.do](b.dataset);
   });
-  rules.addEventListener('click', (e) => { if (e.target === rules) rules.close(); });
+  [rules, records].forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
   document.addEventListener('change', (e) => {
     const f = e.target.closest('form');
     if (!f) return;
     const { name: field, value } = e.target;
     if (f.dataset.form === 'vote') ui.form[field] = value;
+    else if (field === 'player') rename(value);
     else if (field === 'mode' || field === 'count') {
       keepNames(f);
       setup[field] = field === 'count' ? Number(value) : value;
       draw();
       $(`[name="${field}"]:checked`).focus();
-    } else keepNames(f);
+    } else {
+      keepNames(f);
+      if (/^h\d$/.test(field)) { draw(); $(`[name="${field}"]`).focus(); } // who can own the records depends on who is a person
+    }
   });
+  function rename(value) {
+    change((p) => { p.name = value.trim(); });
+    document.querySelectorAll('[name=player]').forEach((x) => { x.value = player.name; });
+    const own = $('#me');
+    if (own) [...own.options].forEach((o) => { if (o.value) o.textContent = `${player.name || 'You'}, in seat ${Number(o.value) + 1}`; });
+    const title = $('#gain');
+    if (title) title.textContent = title.textContent.replace(/^.* earned /, () => `${player.name || 'You'} earned `);
+  }
   function keepNames(f) {
     const data = new FormData(f);
     if (data.has('you')) setup.you = data.get('you');
+    if (data.has('me')) setup.me = data.get('me') === '' ? null : Number(data.get('me'));
     setup.seats.forEach((s, i) => { if (data.has(`n${i}`)) { s.name = data.get(`n${i}`); s.human = !!data.get(`h${i}`); } });
   }
   document.addEventListener('submit', (e) => {
     e.preventDefault();
     if (e.target.dataset.form === 'vote') { countVotes(); return; }
+    if (e.target.dataset.form === 'player') { e.target.elements.player.blur(); return; } // leaving the field saves it
     keepNames(e.target);
     const seats = setup.seats.slice(0, setup.count);
-    if (setup.mode === 'solo') begin(seats.map((_, i) => (i === 0 && setup.you.trim()) || CAST[i]), seats.map((_, i) => i === 0));
+    if (setup.mode === 'solo') begin(seats.map((_, i) => (i === 0 && setup.you.trim()) || CAST[i]), seats.map((_, i) => i === 0), 0);
     else {
       if (!seats.some((s) => s.human)) seats[0].human = true;
-      begin(seats.map((s, i) => s.name.trim() || CAST[i]), seats.map((s) => s.human));
+      begin(seats.map((s, i) => s.name.trim() || CAST[i]), seats.map((s) => s.human), setup.me !== null && seats[setup.me] && seats[setup.me].human ? setup.me : null);
     }
   });
 

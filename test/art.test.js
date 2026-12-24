@@ -10,6 +10,8 @@ const pictures = () => [
   ...CHAMBER_NAMES.map((_, k) => art.room(k)),
   ...art.PEOPLE.map((_, i) => art.portrait(i)),
   ...Object.keys(art.CARDS).map((k) => art.card(k)),
+  ...art.RANKS.map((_, k) => art.rank(k)),
+  ...Object.keys(art.ICONS).flatMap((k) => ['iron', 'bronze', 'silver', 'gold'].map((m) => art.medal(k, m))),
 ];
 
 test('there is a face for every seat and a picture for every chamber', () => {
