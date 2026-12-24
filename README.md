@@ -45,6 +45,7 @@ The game is plain HTML, CSS and JavaScript with no dependencies. Node 22 or newe
 | `js/ui.js`, `css/style.css` | The browser table |
 | `js/art.js` | Every picture, drawn as SVG in code |
 | `js/fx.js` | Sparks and smoke |
+| `icons/`, `manifest.webmanifest` | The picture phones use on the home screen. `icon.svg` is the original, and the PNG files are copies of it |
 | `tools/simulate.js` | Plays thousands of bot games to check balance |
 
 When you change a script or the stylesheet, raise the `?v=` numbers in `index.html` so returning players do not get a mix of old and new files.
