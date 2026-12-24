@@ -57,6 +57,12 @@ The numbers to adjust are at the top of [`js/engine.js`](../js/engine.js). Chang
 
 Each bot considers every possible set of Sith and scores how well it explains the public record. It then blurs the answer with its own hunches and temperament, so bots disagree with each other. A bot only receives what a person in its seat could know, which is what `viewFor()` in the engine is for. A test checks that hidden roles and cards stay out of it.
 
+## The look
+
+The sky is the scoreboard. The moon covers a little more of the sun with every step of Shadow, and one lantern on the bridge lights for each step of Light, so the state of the game reads from across a room. The same numbers are written out under the picture.
+
+Animation is saved for the moments that carry tension: turning your role over, opening the chambers one card at a time, counting the votes, and the pause before a conviction is shown to be right or wrong. All of it can be skipped, and none of it plays for people who ask their device for less motion.
+
 ## Theme and names
 
 The premise uses two words from Star Wars, *Jedi* and *Sith*, which are trademarks of Lucasfilm. The rules, characters, temple, artwork and text were made for this game, and no characters, logos, images or quotes from the films are used. Please keep new contributions to that standard, and keep the project non-commercial.

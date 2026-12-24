@@ -1,0 +1,219 @@
+/*
+ * Secret Sith: every picture in the game, drawn as SVG.
+ * All original. Please keep it that way: no characters, props, logos or places from the films.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else (root.SecretSith = root.SecretSith || {}).art = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const range = (n) => Array.from({ length: n }, (_, i) => i);
+  const f1 = (x) => Number(x.toFixed(1));
+  // A tiny fixed-seed generator, so stars and books land in the same place every time.
+  function dice(seed) {
+    let a = seed;
+    return () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
+  }
+
+  // Shared gradients. Put this in the page once; everything else refers to it.
+  function defs() {
+    const lin = (id, stops, x2, y2) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2 || 0}" y2="${y2 === undefined ? 1 : y2}">${stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a === undefined ? '' : ` stop-opacity="${a}"`}/>`).join('')}</linearGradient>`;
+    const rad = (id, stops) => `<radialGradient id="${id}">${stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</radialGradient>`;
+    return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+      <linearGradient id="a-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="sky-a"/><stop offset=".55" class="sky-b"/><stop offset="1" class="sky-c"/></linearGradient>
+      ${rad('a-sun', [[0, '#fff6d5', 1], [0.6, '#ffcf5c', 1], [1, '#f2a324', 1]])}
+      ${rad('a-halo', [[0, '#ffd977', 0.75], [0.35, '#f5a93a', 0.35], [1, '#f5a93a', 0]])}
+      ${rad('a-corona', [[0, '#ff7fb2', 0.9], [0.4, '#d9468a', 0.45], [1, '#7a1f5c', 0]])}
+      ${rad('a-glow', [[0, '#fff0bd', 0.95], [0.25, '#ffc54d', 0.6], [1, '#f59a23', 0]])}
+      ${rad('a-mist', [[0, '#cfe6e4', 0.32], [1, '#cfe6e4', 0]])}
+      ${rad('a-smoke', [[0, '#8e2f73', 0.85], [0.5, '#4a1640', 0.55], [1, '#2a0b25', 0]])}
+      ${lin('a-streak', [[0, '#ffc54d', 0.7], [1, '#ffc54d', 0]])}
+      ${lin('a-gold', [[0, '#ffe08a'], [0.5, '#f5b733'], [1, '#d98a16']], 0.6)}
+      ${lin('a-plum', [[0, '#5b1a4c'], [1, '#1d0719']], 0.4)}
+      ${lin('a-glass', [[0, '#d8efe6'], [1, '#7fb3ab']], 0.5)}
+      ${lin('a-back', [[0, '#1f4a57'], [1, '#0b1c23']], 0.5)}
+      ${lin('a-wall', [[0, '#275562'], [1, '#0f262e']])}
+      ${lin('a-water', [[0, '#3aa0a0'], [1, '#12414b']])}
+      ${lin('a-floor', [[0, '#0f2830'], [1, '#1f4551']])}
+    </defs></svg>`;
+  }
+
+  // ---------- the temple bridge under the eclipse ----------
+  const deck = (x) => { const t = (x - 440) / 720; return (1 - t) ** 2 * 300 + 2 * t * (1 - t) * 262 + t * t * 300; };
+
+  function tower(x, base, w, h, cap) {
+    const top = base - h;
+    const roof = {
+      dome: `<path d="M${x - 4} ${top}h${w + 8}c0-${f1(w * 0.75)}-${f1(w * 0.4)}-${f1(w * 0.7)}-${f1(w / 2 + 4)}-${f1(w * 1.15)}c-${f1(w * 0.15)} ${f1(w * 0.45)}-${f1(w / 2 + 4)} ${f1(w * 0.4)}-${f1(w / 2 + 4)} ${f1(w * 1.15)}z"/>`,
+      cone: `<path d="M${x - 6} ${top}h${w + 12}l-${w / 2 + 6}-${f1(w * 1.7)}z"/>`,
+      flat: `<path d="M${x - 5} ${top}v-8h${w + 10}v8z"/>`,
+    }[cap];
+    const rows = Math.floor(h / 34);
+    const panes = range(rows).map((r) => `<path d="M${f1(x + w / 2 - 3)} ${top + 16 + r * 34}q3-5 6 0v9h-6z"/>`).join('');
+    return `<rect x="${x}" y="${top}" width="${w}" height="${h}"/>${roof}<g class="panes">${panes}</g>`;
+  }
+
+  // `lanterns` hang on the bridge, one for each step of the Light track.
+  function scene(lanterns) {
+    const r = dice(77);
+    const stars = range(130).map(() => `<circle cx="${f1(r() * 2400 - 400)}" cy="${f1(30 + r() * 210)}" r="${f1(0.6 + r() * 1.5)}" style="animation-delay:-${f1(r() * 6)}s"/>`).join('');
+    const rays = range(28).map((i) => `<path d="M0-96L${i % 2 ? 3 : 5}-${i % 2 ? 122 : 146}L0-${i % 2 ? 128 : 158}L-${i % 2 ? 3 : 5}-${i % 2 ? 122 : 146}Z" transform="rotate(${f1((i * 360) / 28)})"/>`).join('');
+    const gap = lanterns > 4 ? 112 : 136;
+    const lamps = range(lanterns).map((i) => {
+      const x = 800 + (i - (lanterns - 1) / 2) * gap;
+      const y = f1(deck(x));
+      return `<g class="lamp"><path class="post" d="M${x - 9} ${y + 2}V${y - 46}q0-8 9-8" /><g class="bulb"><circle class="glow" cx="${x}" cy="${y - 34}" r="46" fill="url(#a-glow)"/><path class="shell" d="M${x - 6} ${y - 48}h12l3 16-4 9h-10l-4-9z"/></g><rect class="streak" x="${x - 5}" y="352" width="10" height="66" fill="url(#a-streak)"/></g>`;
+    }).join('');
+    const arches = range(6).map((i) => {
+      const a = 470 + i * 110;
+      const b = a + 110;
+      return `M${a} ${f1(deck(a) + 10)}V400h12V352Q${a + 12} ${f1(deck(a + 55) + 26)} ${a + 55} ${f1(deck(a + 55) + 26)}T${b} 352V${f1(deck(b) + 10)}Z`;
+    }).join('');
+    const waves = range(16).map(() => { const x = r() * 1600; const y = 362 + r() * 52; return `<path d="M${f1(x)} ${f1(y)}h${f1(30 + r() * 90)}" style="animation-delay:-${f1(r() * 5)}s"/>`; }).join('');
+    return `<svg class="scene" viewBox="-400 40 2400 380" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect x="-400" width="2400" height="420" fill="url(#a-sky)"/><g class="stars">${stars}</g>
+      <g transform="translate(800 146)"><circle class="halo" r="250" fill="url(#a-halo)"/><circle class="corona" r="230" fill="url(#a-corona)"/><g class="rays">${rays}</g><circle r="84" fill="url(#a-sun)"/>
+        <clipPath id="sun-clip"><circle r="85"/></clipPath><g clip-path="url(#sun-clip)"><circle class="moon" r="87"/></g><circle class="rim" r="85"/></g>
+      <path class="far" d="M-400 420V290l120-70 130 64 90-30L0 306 90 236l70 40 130-96 90 78 86-40 104 66 110-34 120 40 110-46 96 40 120-70 84 54 120-92 110 80 90-40 70 46 110-64 130 50 160-30v170Z"/>
+      <path class="mid" d="M-400 420V310l180-40 120 40L0 330l110-50 90 34 120-66 150 72 130-16 200 26 210-24 140 14 140-70 120 60 100-34 90 44 160-40 240 30v120Z"/>
+      <g class="mist"><ellipse cx="420" cy="330" rx="380" ry="46" fill="url(#a-mist)"/><ellipse cx="1220" cy="322" rx="420" ry="52" fill="url(#a-mist)"/></g>
+      <rect class="water" x="-400" y="346" width="2400" height="74"/><g class="waves">${waves}</g>
+      <g class="stonework"><path d="M-400 420V176l70-16 90 24 80-18 90 26 70 22 60-12 46 20 84-16 70 26 88-8 56 34 40 38 22 44 28 80Z"/>${tower(-350, 170, 40, 60, 'cone')}${tower(-270, 176, 58, 40, 'flat')}${tower(-180, 180, 34, 84, 'dome')}${tower(-96, 200, 46, 60, 'flat')}${tower(-86, 140, 26, 38, 'cone')}${tower(46, 212, 44, 92, 'dome')}${tower(112, 224, 30, 132, 'cone')}${tower(176, 214, 62, 74, 'flat')}${tower(192, 142, 30, 46, 'dome')}${tower(268, 236, 34, 104, 'dome')}${tower(336, 244, 26, 62, 'cone')}
+        <path d="M2000 420V170l-80-14-70 24-90-16-80 30-80 2-52 14-64-22-70 26-78-8-66 30-60 18-34 40-30 46-22 80Z"/>${tower(1912, 164, 42, 66, 'dome')}${tower(1826, 178, 54, 44, 'flat')}${tower(1738, 176, 32, 88, 'cone')}${tower(1640, 200, 48, 70, 'dome')}${tower(1516, 204, 46, 118, 'cone')}${tower(1446, 200, 34, 74, 'dome')}${tower(1370, 214, 56, 90, 'flat')}${tower(1384, 126, 28, 40, 'cone')}${tower(1296, 232, 32, 122, 'dome')}${tower(1240, 250, 26, 54, 'flat')}
+        <path d="${arches}"/><path d="M400 301Q800 256 1200 301V319Q800 276 400 319Z"/></g>${lamps}</svg>`;
+  }
+
+  // ---------- the chambers ----------
+  const hang = (x, y, s) => `<path class="chain" d="M${x} 0V${y}"/><circle class="glow" cx="${x}" cy="${y + 12 * s}" r="${44 * s}" fill="url(#a-glow)"/><path class="shell" d="M${f1(x - 7 * s)} ${y}h${14 * s}l${3 * s} ${f1(16 * s)}-${4 * s} ${8 * s}h-${12 * s}l-${4 * s}-${8 * s}z"/>`;
+
+  const ROOMS = [
+    // Lantern Stair: a stair climbing past hanging lamps
+    () => {
+      const steps = range(11).map((i) => `<path d="M${i * 27 - 6} ${236 - i * 15}h320v26h-320z" fill="hsl(195 ${36 - i}% ${11 + i * 1.7}%)"/><path d="M${i * 27 - 6} ${236 - i * 15}h320" stroke="#5f97a0" stroke-opacity=".5"/>`).join('');
+      return `<rect width="300" height="240" fill="url(#a-wall)"/><path d="M96 170V70q0-46 46-46t46 46v100z" fill="#0a1a20"/><path d="M104 170V72q0-38 38-38t38 38v98z" fill="#1d5566"/><path d="M142 34v136M104 92h76" stroke="#0a1a20" stroke-width="4"/>${steps}${hang(40, 58, 1)}${hang(92, 30, 0.8)}${hang(206, 40, 0.9)}${hang(262, 20, 1.05)}`;
+    },
+    // Still Pool: arches around dark water that holds a reflection
+    () => {
+      const arch = (x) => `<path d="M${x} 158V76q0-34 32-34t32 34v82z" fill="#0a1a20"/><path d="M${x + 6} 158V78q0-28 26-28t26 28v80z" fill="#16414e"/>`;
+      const column = (x) => `<path d="M${x} 0h22v176h-22z" fill="#336673"/><path d="M${x + 14} 0h8v176h-8z" fill="#1c424d"/><path d="M${x - 6} 168h34v14h-34z" fill="#3f7884"/>`;
+      return `<rect width="300" height="240" fill="url(#a-wall)"/>${arch(38)}${arch(118)}${arch(198)}<path d="M0 158h300v82H0z" fill="url(#a-floor)"/><ellipse cx="150" cy="204" rx="138" ry="34" fill="#3f7884"/><ellipse cx="150" cy="202" rx="130" ry="29" fill="url(#a-water)"/>
+        <g class="rings"><ellipse cx="150" cy="202" rx="40" ry="9"/><ellipse cx="150" cy="202" rx="76" ry="17"/><ellipse cx="150" cy="202" rx="108" ry="24"/></g><ellipse class="glow" cx="150" cy="200" rx="110" ry="42" fill="url(#a-glow)"/>${column(14)}${column(264)}`;
+    },
+    // Long Archive: shelves running away to a lit door
+    () => {
+      const r = dice(5);
+      const inks = ['#8c4a2c', '#2f7f7a', '#c79436', '#7c3a63', '#4d6f94', '#a9b7a6', '#5d7a3a'];
+      // u runs from the front of a wall (0) to the back (1); v from its top (0) to its bottom (1).
+      const at = (side, u, v) => { const x = u * 112; const top = -14 + u * 82; const bottom = 226 - u * 82; return `${f1(side ? 300 - x : x)} ${f1(top + v * (bottom - top))}`; };
+      const wall = (side) => {
+        let out = `<path d="M${at(side, 0, 0)}L${at(side, 1, 0)}L${at(side, 1, 1)}L${at(side, 0, 1)}Z" fill="#132f38"/>`;
+        range(5).forEach((row) => {
+          let u = 0.02;
+          while (u < 0.96) {
+            const wide = (0.03 + r() * 0.03) * (1 - u * 0.45);
+            const tall = 0.05 + r() * 0.06;
+            const base = 0.18 + row * 0.19;
+            if (r() > 0.12) out += `<path d="M${at(side, u, base - tall)}L${at(side, u + wide, base - tall)}L${at(side, u + wide, base)}L${at(side, u, base)}Z" fill="${inks[Math.floor(r() * inks.length)]}"/>`;
+            u += wide + 0.006;
+          }
+          out += `<path d="M${at(side, 0, 0.18 + row * 0.19)}L${at(side, 1, 0.18 + row * 0.19)}" stroke="#6a94a0" stroke-width="2.5"/>`;
+        });
+        return out;
+      };
+      return `<rect width="300" height="240" fill="#0d2229"/><path d="M0 240 112 144h76l112 96z" fill="url(#a-floor)"/><path d="M126 240 142 144h16l16 96z" fill="#7c3a63" opacity=".55"/><path d="M112 68h76v76h-76z" fill="#1b4350"/><circle class="glow" cx="150" cy="112" r="92" fill="url(#a-glow)"/><path d="M132 144v-34q0-18 18-18t18 18v34z" fill="#ffdf94"/>${wall(0)}${wall(1)}`;
+    },
+  ];
+  const smoke = () => `<g class="smoke">${[[40, 214, 70], [120, 230, 86], [205, 222, 78], [270, 208, 66], [160, 190, 60]].map(([x, y, s], i) => `<circle cx="${x}" cy="${y}" r="${s}" fill="url(#a-smoke)" style="animation-delay:-${i * 1.3}s"/>`).join('')}</g>`;
+  const room = (k) => `<svg class="backdrop" viewBox="0 0 300 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${ROOMS[k]()}${smoke()}</svg>`;
+
+  // ---------- the people ----------
+  const eyes = (y, iris, o) => {
+    const { l = 42.5, r = 57.5, w = 4.4, h = 3, white = '#fbf6ec' } = o || {};
+    return `<g class="eyes" style="transform-origin:50px ${y}px">${[l, r].map((x) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="${white}"/><circle class="iris" cx="${x}" cy="${y}" r="${f1(h * 0.82)}" fill="${iris}"/>`).join('')}</g>`;
+  };
+  const line = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w || 2}" stroke-linecap="round"/>`;
+  const shape = (d, c) => `<path d="${d}" fill="${c}"/>`;
+  const HEAD = 'M33 43c0-14 7-21 17-21s17 7 17 21c0 14-8 26-17 26S33 57 33 43Z';
+  const NECK = 'M42 58h16v17q-8 7-16 0z';
+
+  const PEOPLE = [
+    { // Ilen Dray: the newest member of the watch, collar still stiff
+      sky: '#3aa39a', art: shape('M8 102C11 82 28 73 50 73s39 9 42 29Z', '#1c6662') + shape('M27 80 50 99 73 80 64 66H36Z', '#e4efe4') + shape('M36 66 50 84 64 66l4 6-18 24-18-24Z', '#123f41')
+        + shape(NECK, '#7a4a30') + shape(HEAD, '#a06a47') + shape('M29 46C23 20 41 10 57 13c17 3 20 19 14 34-1-9-4-14-9-17-9 3-20 2-27-1-3 5-4 10-6 17Z', '#231719')
+        + line('M38 40l8-1M54 39l8 1', '#231719', 2.4) + eyes(46, '#2b1a12') + line('M50 48l-2 7h3', '#7a4a30') + line('M45 61q5 3 10 0', '#6b3526') + '<circle cx="50" cy="90" r="4" fill="#f5b733"/>',
+    },
+    { // Tamsin Orr: loud laugh, louder hair
+      sky: '#d9793f', art: [[28, 34, 13], [38, 21, 13], [54, 17, 14], [69, 25, 13], [75, 40, 12], [25, 48, 12], [76, 55, 11], [27, 61, 10], [72, 67, 9]].map(([x, y, s]) => `<circle cx="${x}" cy="${y}" r="${s}" fill="#b8401f"/>`).join('')
+        + shape('M8 102c3-20 20-28 42-28s39 8 42 28Z', '#7f3218') + shape(NECK, '#d9a184') + shape('M30 76q20 16 40 0l4 12q-24 16-48 0Z', '#f0c766') + shape(HEAD, '#f1c3a4')
+        + shape('M32 42c1-14 9-21 19-21s17 8 17 21c-5-9-12-13-19-12-7 0-13 4-17 12Z', '#cc5228') + line('M38 39q4-3 8 0M54 39q4-3 8 0', '#8c2f14', 2.2) + eyes(46, '#2f7f55')
+        + line('M50 48l-2 6h3', '#d08e6e') + shape('M43 59q7 8 14 0Z', '#8c2f2a') + [[38, 53], [41, 55], [59, 55], [62, 53]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1" fill="#c57a55"/>`).join(''),
+    },
+    { // Bodrick Hale: a wall with a beard
+      sky: '#6e97c4', art: shape('M2 102c2-24 22-32 48-32s46 8 48 32Z', '#2c4a70') + shape('M2 102c1-16 9-24 22-28l6 28ZM98 102c-1-16-9-24-22-28l-6 28Z', '#8fa9c4') + shape('M38 56h24v20H38z', '#a8734f')
+        + shape('M31 40c0-15 8-23 19-23s19 8 19 23c0 16-8 26-19 26S31 56 31 40Z', '#c68e66') + shape('M30 46c-2 24 6 40 20 44 14-4 22-20 20-44-3 9-8 11-13 10H43c-5 1-10-1-13-10Z', '#8d8f92')
+        + shape('M42 58h16q-1 6-8 6t-8-6Z', '#5c3226') + line('M42 68l-2 14M50 70v16M58 68l2 14', '#6d6f73', 1.6) + line('M36 38l10 2M54 40l10-2', '#6d6f73', 3.4) + eyes(45, '#33465c', { h: 2.6 })
+        + line('M50 46l-3 8h6', '#9a6442') + line('M59 27l5 11', '#f0c9a8', 2),
+    },
+    { // Vesh Tarnow: nobody has seen the rest of that face
+      sky: '#c4567f', art: shape('M6 102c4-20 20-26 44-26s40 6 44 26Z', '#5e1c38') + shape('M50 6C26 8 20 32 22 56c1 14 6 24 12 30h32c6-6 11-16 12-30C80 32 74 8 50 6Z', '#8a2a50') + shape('M50 15c-16 1-22 17-20 36 2 15 9 24 20 26 11-2 18-11 20-26 2-19-4-35-20-36Z', '#3a0f22')
+        + shape('M34 42c0-13 7-19 16-19s16 6 16 19v10H34Z', '#6b4232') + shape('M32 51q18 9 36 0c0 14-7 25-18 28-11-3-18-14-18-28Z', '#e0a43c') + line('M36 60q14 7 28 0M40 68q10 5 20 0', '#a8701c', 1.6)
+        + line('M37 38l9 3M54 41l9-3', '#23100c', 2.6) + eyes(46, '#c98a1c', { h: 2.4 }) + '<path d="M50 24l3 5-3 5-3-5z" fill="#f5b733"/>',
+    },
+    { // Ophira Lune: moth-kin, awake all night anyway
+      sky: '#9cb35a', art: line('M43 24C38 8 26 4 14 8M57 24C62 8 74 4 86 8', '#e9e2c4', 2.4) + range(6).map((i) => line(`M${38 - i * 4.4} ${f1(14 - i * 1.4)}l-3 9M${62 + i * 4.4} ${f1(14 - i * 1.4)}l3 9`, '#e9e2c4', 1.8)).join('')
+        + shape('M8 102c3-20 20-28 42-28s39 8 42 28Z', '#4c5f24') + range(9).map((i) => `<ellipse cx="${18 + i * 8}" cy="${f1(82 - Math.sin((i / 8) * Math.PI) * 6)}" rx="8" ry="12" fill="${i % 2 ? '#efe8cf' : '#d9cfa8'}"/>`).join('')
+        + shape('M31 42c0-14 8-21 19-21s19 7 19 21c0 15-9 28-19 28S31 57 31 42Z', '#d6cbe3') + shape('M40 24q10 14 20 0-4-4-10-4t-10 4Z', '#b7a6cc')
+        + `<g class="eyes" style="transform-origin:50px 46px"><ellipse cx="41" cy="46" rx="6.5" ry="8" fill="#2a1836" transform="rotate(14 41 46)"/><ellipse cx="59" cy="46" rx="6.5" ry="8" fill="#2a1836" transform="rotate(-14 59 46)"/><circle class="iris" cx="43" cy="43" r="2.2" fill="#fff"/><circle class="iris" cx="61" cy="43" r="2.2" fill="#fff"/></g>` + line('M46 61q4 2 8 0', '#7d6a94'),
+    },
+    { // Jorun Pell: tunes the temple bells, hears everything
+      sky: '#9b83d8', art: shape('M8 102c3-20 20-28 42-28s39 8 42 28Z', '#1f5f6b') + shape('M26 78 50 92 74 78l5 10-29 16-29-16Z', '#e8734a') + shape(NECK, '#4f3022') + '<circle cx="31.500" cy="48" r="5" fill="#5f3b2a"/><circle cx="68.500" cy="48" r="5" fill="#5f3b2a"/>' + shape(HEAD, '#70472f')
+        + [[34, 27, 7], [42, 21, 8], [52, 19, 8], [61, 22, 8], [67, 29, 6]].map(([x, y, s]) => `<circle cx="${x}" cy="${y}" r="${s}" fill="#d9d5e4"/>`).join('') + shape('M50 56c-6-3-14 0-19 5 6 4 14 4 19 0 5 4 13 4 19 0-5-5-13-8-19-5Z', '#d9d5e4')
+        + eyes(46, '#2b1a12') + line('M36 39q5-3 9 0M55 39q5-3 9 0', '#d9d5e4', 3) + line('M50 47l-3 7h6', '#4f3022') + line('M46 66q4 2 8 0', '#3a2017') + '<circle cx="31.500" cy="56" r="3" fill="none" stroke="#f5b733" stroke-width="2"/><circle cx="68.500" cy="56" r="3" fill="none" stroke="#f5b733" stroke-width="2"/>',
+    },
+    { // Nim Castellane: broken once, mended with gold
+      sky: '#d8b04c', art: shape('M8 102c2-20 18-29 42-29s40 9 42 29Z', '#5d4414') + shape('M24 84 50 74l26 10-6 18H30Z', '#8b6a26') + shape('M40 58h20v18H40z', '#55656b') + shape('M32 28 42 16h18l9 13 1 22-9 16-11 5-11-5-9-16Z', '#8a9ba0') + shape('M60 16l9 13 1 22-9 16-11 5 4-28Z', '#6d7f85')
+        + line('M44 16l3 12-6 9M69 34l-9 5 4 12-6 8M36 58l8 4 1 8', '#ffd257', 2.2) + shape('M36 40h11v3H36zM54 40h11v3H54z', '#46565c') + eyes(47, '#c77f12', { white: '#ffe9a8', h: 2.8 }) + line('M44 61h12', '#46565c', 2.6),
+    },
+    { // Sabeth Quill: one eye, misses nothing
+      sky: '#8aa0ab', art: line('M66 6 34 26M72 14 38 28', '#e0b04a', 2.6) + '<circle cx="50" cy="15" r="11" fill="#16181f"/>' + shape('M8 102c3-20 20-28 42-28s39 8 42 28Z', '#313c45') + shape('M32 80 50 74l18 6-8 22H40Z', '#a33a45') + shape(NECK, '#a97e58') + shape(HEAD, '#d2a67c')
+        + shape('M30 48c-3-20 8-29 20-29s23 9 20 29c-3-10-8-15-16-18-9 1-18 6-24 18Z', '#16181f') + line('M37 40l9 1M54 41l9-2', '#16181f', 2.4) + eyes(46, '#3b2a1a')
+        + shape('M52 41h13l-1 8q-6 5-11 0Z', '#16181f') + line('M52 42 34 33M65 42l4-3', '#16181f', 2) + line('M50 48l-2 7h3', '#a97e58') + line('M45 62h9', '#8a3a34', 2.2),
+    },
+  ];
+
+  const portrait = (i) => `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="${PEOPLE[i].sky}"/><circle cx="50" cy="38" r="38" fill="#fff" opacity=".16"/><g style="--blink:-${i * 1.7}s">${PEOPLE[i].art}</g></svg>`;
+
+  // ---------- the cards ----------
+  const burst = (n, r1, r2, c, o) => range(n).map((i) => `<path d="M50 62 ${f1(50 + r2 * Math.cos(((i - 0.28) * 2 * Math.PI) / n))} ${f1(62 + r2 * Math.sin(((i - 0.28) * 2 * Math.PI) / n))} ${f1(50 + r2 * Math.cos(((i + 0.28) * 2 * Math.PI) / n))} ${f1(62 + r2 * Math.sin(((i + 0.28) * 2 * Math.PI) / n))}Z" fill="${c}" opacity="${o}"/>`).join('');
+  const frame = (c) => `<rect x="5" y="5" width="90" height="130" rx="6" fill="none" stroke="${c}" stroke-width="1.6"/><path d="M5 18 18 5M82 5l13 13M5 122l13 13M82 135l13-13" stroke="${c}" stroke-width="1.6"/>`;
+  const word = (t, c) => `<text x="50" y="126" text-anchor="middle" fill="${c}">${t}</text>`;
+  const CARDS = {
+    light: () => `<rect width="100" height="140" rx="9" fill="url(#a-gold)"/><g>${burst(16, 0, 90, '#fff6cf', 0.5)}</g>${frame('#7a4a08')}<circle cx="50" cy="62" r="27" fill="#fff6d5"/><path d="M39 46h22l5 24-7 13H41l-7-13z" fill="#3a2408"/><path d="M43 51h14l4 18-5 9H44l-5-9z" fill="#ffd257"/><path d="M50 54c7 7 7 12 5 16-2 4-8 4-10 0-2-5 3-8 5-16Z" fill="#fff9e6"/><path d="M44 46q6-12 12 0" fill="none" stroke="#3a2408" stroke-width="3"/>${word('Light', '#3a2408')}`,
+    dark: () => `<rect width="100" height="140" rx="9" fill="url(#a-plum)"/><g fill="none" stroke="#c24a8b" stroke-linecap="round">${range(7).map((i) => `<path d="M${12 + i * 13} 136C${2 + i * 16} 112 ${30 + i * 7} 104 ${26 + i * 8} 84" stroke-width="${3.4 - Math.abs(i - 3) * 0.5}" opacity="${0.75 - Math.abs(i - 3) * 0.12}"/>`).join('')}</g>${frame('#d9669f')}<circle cx="50" cy="56" r="44" fill="url(#a-corona)"/><circle cx="50" cy="56" r="23" fill="#0c0309"/><circle cx="50" cy="56" r="23" fill="none" stroke="#ffb3d4" stroke-width="2.5"/><path d="M68 42a23 23 0 0 1 4 9" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>${word('Dark', '#ffd3e6')}`,
+    search: () => `<rect width="100" height="140" rx="9" fill="url(#a-glass)"/><g fill="none" stroke="#2f7f7a" opacity=".45">${[34, 42, 50, 58].map((r) => `<circle cx="46" cy="56" r="${r}"/>`).join('')}</g>${frame('#1c5a5a')}<path d="M62 74 80 100" stroke="#3a2408" stroke-width="9" stroke-linecap="round"/><circle cx="46" cy="56" r="25" fill="#f4fbf6" stroke="#123a40" stroke-width="5"/><path d="M27 56q19-20 38 0-19 20-38 0Z" fill="#fff" stroke="#123a40" stroke-width="2.5"/><circle cx="46" cy="56" r="8.500" fill="#2f8f88"/><circle cx="46" cy="56" r="4" fill="#0b1c23"/><circle cx="49" cy="53" r="2" fill="#fff"/>${word('Search', '#123a40')}`,
+    back: () => `<rect width="100" height="140" rx="9" fill="url(#a-back)"/><g fill="none" stroke="#d9a53a" opacity=".42">${range(5).flatMap((x) => range(7).map((y) => `<circle cx="${x * 25}" cy="${y * 25 - 5}" r="17.700"/>`)).join('')}</g>${frame('#d9a53a')}<circle cx="50" cy="70" r="24" fill="#0b1c23" stroke="#d9a53a" stroke-width="2"/><circle cx="50" cy="70" r="16" fill="url(#a-sun)"/><circle cx="44" cy="67" r="15" fill="#0b1c23"/>`,
+  };
+  const card = (kind) => `<svg class="cardface" viewBox="0 0 100 140" aria-hidden="true">${CARDS[kind]()}</svg>`;
+
+  // Loyal: a clear sun. Traitor: the same sun, covered.
+  const role = (sith) => `<svg class="cardface" viewBox="0 0 100 140" aria-hidden="true"><rect width="100" height="140" rx="9" fill="url(#${sith ? 'a-plum' : 'a-back'})"/><g>${burst(20, 0, 100, sith ? '#c24a8b' : '#ffd977', 0.28)}</g>${frame(sith ? '#d9669f' : '#f5b733')}<circle cx="50" cy="62" r="46" fill="url(#${sith ? 'a-corona' : 'a-halo'})"/><circle cx="50" cy="62" r="25" fill="url(#a-sun)"/>${sith ? '<circle cx="50" cy="62" r="24.500" fill="#0c0309"/><path d="M66 45a24 24 0 0 1 7 11" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/>' : ''}${word(sith ? 'Sith' : 'Jedi', sith ? '#ffd3e6' : '#ffe9b0')}</svg>`;
+
+  // ---------- the title, drawn as letters ----------
+  function wordmark() {
+    const G = {
+      S: [42, 'M36 13C31 3 8 2 8 17c0 15 28 10 28 26 0 16-25 15-31 3'], E: [38, 'M33 5H8v50h25M8 30h20'], C: [43, 'M38 14C31 1 6 2 6 30s25 29 32 16'],
+      R: [42, 'M8 57V5h13c19 0 19 27 0 27H8M22 32l15 25'], T: [40, 'M3 5h34M20 5v52'], I: [20, 'M10 25v32'], H: [44, 'M8 3v54M36 3v54M8 30h28'], ' ': [22, ''],
+    };
+    let x = 0;
+    const out = 'SECRET SITH'.split('').map((ch) => {
+      const [w, d] = G[ch];
+      const s = `<g transform="translate(${x} 4)"><path d="${d}"/>${ch === 'I' ? '<circle class="dot" cx="10" cy="8" r="8"/><circle class="dot-moon" cx="6.500" cy="6.500" r="7"/>' : ''}</g>`;
+      x += w;
+      return s;
+    }).join('');
+    return `<svg class="wordmark" viewBox="-2 0 ${x} 68" role="img" aria-label="Secret Sith">${out}</svg>`;
+  }
+
+  return { PEOPLE, ROOMS, CARDS, defs, scene, room, portrait, card, role, wordmark };
+});

@@ -6,7 +6,7 @@ One of the Jedi on watch tonight is a Sith. Find out who before the Shadow cover
 
 Secret Sith is a hidden-traitor deduction game for 5 to 8 players. Play alone against bots, or pass one device around the table. It runs in any modern browser with nothing to install.
 
-![The tribunal: bots argue over the record of which chambers went Dark](docs/screenshot.jpg)
+![Three chambers after the reveal: one filled with smoke by a Dark card, two glowing, under a partly eclipsed sun](docs/screenshot.jpg)
 
 ## How it works
 
@@ -33,7 +33,11 @@ The game is plain HTML, CSS and JavaScript with no dependencies. Node 22 or newe
 | `js/bots.js` | Computer players |
 | `js/names.js` | Random name generator |
 | `js/ui.js`, `css/style.css` | The browser table |
+| `js/art.js` | Every picture, drawn as SVG in code |
+| `js/fx.js` | Sparks and smoke |
 | `tools/simulate.js` | Plays thousands of bot games to check balance |
+
+When you change a script or the stylesheet, raise the `?v=` numbers in `index.html` so returning players do not get a mix of old and new files.
 
 ```
 node --test
