@@ -15,14 +15,16 @@ function playGame(n, seed, config, habits) {
   const s = engine.createGame({ names: Array.from({ length: n }, (_, i) => 'P' + i), rng, config });
   const minds = s.players.map(() => bots.createMind(n, rng));
   const h = habits || {};
+  s.choices = []; // how many different cards each player could have played, vigil by vigil
   while (s.phase !== 'over') {
     const view = (i) => engine.viewFor(s, i);
     if (s.phase === 'assign') {
       engine.assign(s, bots.chooseGroups(view(s.warden), minds[s.warden], rng, (g) => !engine.assignmentProblem(s, g)));
     } else if (s.phase === 'act') {
+      s.choices.push(engine.everyone(s).map((i) => engine.playable(s, i).length));
       engine.everyone(s).forEach((i) => {
         const habit = s.players[i].isSith ? h.sith : h.jedi;
-        engine.act(s, i, (habit && habit(view(i), rng)) || bots.chooseCard(view(i), minds[i], rng));
+        engine.act(s, i, (habit && habit(view(i), rng, minds[i])) || bots.chooseCard(view(i), minds[i], rng));
       });
     } else if (s.phase === 'search') {
       engine.pendingSearchers(s).forEach((i) => {
@@ -41,12 +43,20 @@ function playGame(n, seed, config, habits) {
 }
 
 function batch(n, games, config, habits) {
-  const out = { jedi: 0, vigils: 0, convicted: 0, light: 0, wrongConviction: 0, shadow: 0 };
+  const out = { jedi: 0, vigils: 0, convicted: 0, light: 0, wrongConviction: 0, shadow: 0, turns: { jedi: 0, sith: 0 }, plays: { jedi: {}, sith: {} }, stuck: 0, first: 0 };
   for (let g = 0; g < games; g++) {
     const s = playGame(n, 1000003 * n + g, config, habits);
     if (s.winner === 'jedi') out.jedi++;
     out[s.reason]++;
     out.vigils += s.vigil;
+    if (s.vigil === 1) out.first++;
+    s.history.forEach((v, k) => v.chambers.forEach((c) => c.members.forEach((m) => {
+      const side = s.players[m].isSith ? 'sith' : 'jedi';
+      const card = s.secrets[k][m];
+      out.turns[side]++;
+      out.plays[side][card] = (out.plays[side][card] || 0) + 1;
+      if (side === 'jedi' && s.choices[k][m] < 2) out.stuck++; // nothing to play but Light
+    })));
   }
   return out;
 }
@@ -55,14 +65,30 @@ const pct = (x, t) => ((100 * x) / t).toFixed(1).padStart(5) + '%';
 function row(label, r, games) {
   return `${label.padEnd(26)} ${pct(r.jedi, games)}  ${(r.vigils / games).toFixed(1).padStart(5)}  ${pct(r.convicted, games)}  ${pct(r.light, games)}  |  ${pct(r.wrongConviction, games)}  ${pct(r.shadow, games)}`;
 }
+// How often each card is played, and how often a Jedi has nothing but Light in hand.
+function plays(label, r) {
+  const share = (side) => ['light', 'search', 'ward', 'beacon', 'dark', 'veil', 'eclipse'].filter((k) => r.plays[side][k])
+    .map((k) => `${k} ${pct(r.plays[side][k], r.turns[side]).trim()}`).join(', ');
+  return `${label}: no choice ${pct(r.stuck, r.turns.jedi).trim()}\n  Jedi: ${share('jedi')}\n  Sith: ${share('sith')}`;
+}
 const HEAD = `${''.padEnd(26)}  Jedi  vigils  caught   light  |   framed  shadow`;
 
-// One-note strategies, to check that no single habit beats thinking.
+// One-note strategies, to check that no single habit beats thinking, and that every card earns its place.
+const eager = (card, otherwise) => (v) => (v.hand.includes(card) ? card : otherwise);
+const without = (card) => (v, rng, mind) => bots.chooseCard(Object.assign({}, v, { hand: v.hand.filter((k) => k !== card) }), mind, rng);
 const HABITS = {
   'Sith always sabotage': { sith: () => 'dark' },
   'Sith never sabotage': { sith: () => 'light' },
-  'Jedi never search': { jedi: () => 'light' },
-  'Jedi search on sight': { jedi: (v) => (v.players[v.me].hasSearch ? 'search' : 'light') },
+  'Sith never Veil': { sith: without('veil') },
+  'Sith never Eclipse': { sith: without('eclipse') },
+  'Sith Eclipse at once': { sith: eager('eclipse') },
+  'Jedi only play Light': { jedi: () => 'light' },
+  'Jedi never Search': { jedi: without('search') },
+  'Jedi never Ward': { jedi: without('ward') },
+  'Jedi never Beacon': { jedi: without('beacon') },
+  'Jedi Search on sight': { jedi: eager('search') },
+  'Jedi Ward on sight': { jedi: eager('ward') },
+  'Jedi Beacon on sight': { jedi: eager('beacon') },
 };
 
 // jobs: [{ label, n, games, config, habit }]. Runs them across CPU cores, in order of the list.
@@ -84,6 +110,9 @@ function runJobs(jobs) {
 if (!isMainThread && workerData === 'simulate') {
   parentPort.on('message', ([i, j]) => {
     if (j.patience) Object.assign(bots.PATIENCE, j.patience);
+    if (j.worth) Object.assign(bots.WORTH, j.worth);
+    if (j.model) Object.assign(bots.MODEL, j.model);
+    if (j.sithHabits) Object.assign(bots.HABITS, j.sithHabits);
     parentPort.postMessage([i, batch(j.n, j.games, j.config, HABITS[j.habit])]);
   });
 } else if (require.main === module) {
@@ -96,6 +125,8 @@ if (!isMainThread && workerData === 'simulate') {
       if (i === 4) console.log('\nOne-note strategies');
       console.log(row(jobs[i].label, r, games));
     });
+    console.log('\nWhat people play');
+    rs.slice(0, 4).forEach((r, i) => console.log(plays(jobs[i].label, r)));
   });
 }
-module.exports = { playGame, batch, row, runJobs, HEAD };
+module.exports = { playGame, batch, row, runJobs, HEAD, HABITS };

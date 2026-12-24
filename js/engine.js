@@ -11,13 +11,17 @@
 
   // Balance numbers, by player count. Tuned with tools/simulate.js.
   const SETUPS = {
-    5: { sith: 1, lightGoal: 4, shadowGoal: 5, sizes: [3, 2] },
-    6: { sith: 1, lightGoal: 5, shadowGoal: 6, sizes: [2, 2, 2] },
-    7: { sith: 2, lightGoal: 4, shadowGoal: 7, sizes: [4, 3] },
-    8: { sith: 2, lightGoal: 4, shadowGoal: 7, sizes: [4, 4] },
+    5: { sith: 1, lightGoal: 6, shadowGoal: 5, sizes: [3, 2] },
+    6: { sith: 1, lightGoal: 5, shadowGoal: 5, sizes: [2, 2, 2] },
+    7: { sith: 2, lightGoal: 5, shadowGoal: 6, sizes: [4, 3] },
+    8: { sith: 2, lightGoal: 5, shadowGoal: 6, sizes: [4, 4] },
   };
-  // The omen deck, reshuffled every vigil, and how many omens each chamber is dealt.
-  const OMENS = { light: 8, dark: 4, perChamber: 1 };
+  // The omen deck, reshuffled every vigil. Each chamber is dealt one card from it.
+  const OMENS = { light: 8, dark: 4 };
+  // Everyone always holds a Light, and every Sith a Dark. The other cards are used once.
+  const SHARED = ['search', 'ward', 'beacon']; // anyone may play these; they come back when you are Warden
+  const SITH_ONLY = ['veil', 'eclipse']; // these never come back
+  const KEEPERS = 2; // how many people must keep the Light for a chamber to kindle without a Beacon
   const FIRST_TRIBUNAL = 2; // nobody knows anything on the first night
   const CHAMBER_NAMES = ['Lantern Stair', 'Still Pool', 'Long Archive'];
 
@@ -44,13 +48,14 @@
     const n = opts.names.length;
     if (!SETUPS[n]) throw new Error('Secret Sith needs 5 to 8 players.');
     const rng = opts.rng || makeRng(opts.seed === undefined ? Date.now() : opts.seed);
-    const config = Object.assign({ omens: OMENS, firstTribunal: FIRST_TRIBUNAL }, SETUPS[n], opts.config || {});
+    const config = Object.assign({ omens: OMENS, firstTribunal: FIRST_TRIBUNAL, keepers: KEEPERS }, SETUPS[n], opts.config || {});
     const order = shuffle(opts.names.map((_, i) => i), rng);
     const sith = opts.sith || order.slice(0, config.sith);
     const state = {
       config, rng,
       players: opts.names.map((name, i) => ({
-        name, human: !!(opts.humans && opts.humans[i]), isSith: sith.includes(i), hasSearch: true,
+        name, human: !!(opts.humans && opts.humans[i]), isSith: sith.includes(i),
+        once: sith.includes(i) ? [...SHARED, ...SITH_ONLY] : SHARED.slice(),
       })),
       vigil: 1,
       warden: Math.floor(rng() * n),
@@ -69,6 +74,12 @@
 
   const everyone = (s) => s.players.map((_, i) => i);
   const chamberOf = (s, i) => s.chambers.find((c) => c.members.includes(i));
+  const hasSearch = (s, i) => s.players[i].once.includes('search');
+  // Every card player i could legally play right now.
+  function playable(s, i) {
+    const p = s.players[i];
+    return ['light', ...SHARED.filter((k) => p.once.includes(k)), ...(p.isSith ? ['dark', ...SITH_ONLY.filter((k) => p.once.includes(k))] : [])];
+  }
   const groupKey = (g) => g.slice().sort((a, b) => a - b).join(',');
 
   function expect(s, phase) {
@@ -93,35 +104,45 @@
     expect(s, 'assign');
     const problem = assignmentProblem(s, groups);
     if (problem) throw new Error(problem);
-    s.players[s.warden].hasSearch = true; // the Warden takes a spent Search card back
+    const w = s.players[s.warden];
+    w.once = [...SHARED, ...w.once.filter((k) => !SHARED.includes(k))]; // the Warden takes spent cards back
     s.chambers = groups.map((g, i) => ({
-      name: CHAMBER_NAMES[i], members: g.slice(), ready: g.filter((m) => s.players[m].hasSearch), plays: {}, searches: [], omens: [], cards: null, light: 0, dark: 0, kindled: false,
+      name: CHAMBER_NAMES[i], members: g.slice(), ready: g.filter((m) => hasSearch(s, m)), plays: {}, searches: [], cards: null, result: null,
     }));
     s.phase = 'act';
   }
 
-  // card: 'light' | 'search' | 'dark'
   function act(s, i, card) {
     expect(s, 'act');
     const c = chamberOf(s, i);
     if (!c) throw new Error('That player is not on watch.');
-    if (!['light', 'search', 'dark'].includes(card)) throw new Error('Unknown card.');
-    if (card === 'dark' && !s.players[i].isSith) throw new Error('A Jedi may not play Dark.');
-    if (card === 'search' && !s.players[i].hasSearch) throw new Error('That Search card is already spent.');
+    if (!['light', 'dark', ...SHARED, ...SITH_ONLY].includes(card)) throw new Error('Unknown card.');
+    if (!s.players[i].isSith && (card === 'dark' || SITH_ONLY.includes(card))) throw new Error('Only a Sith may play that card.');
+    if (!playable(s, i).includes(card)) throw new Error('That card is already spent.');
     c.plays[i] = card;
     if (everyone(s).every((p) => chamberOf(s, p).plays[p])) drawOmens(s);
+  }
+
+  // What a set of face-up cards does to the two tracks. One of them is always the temple's omen.
+  function tally(cards, config) {
+    const count = (k) => cards.filter((x) => x === k).length;
+    const out = { light: count('light'), ward: count('ward'), beacon: count('beacon'), dark: count('dark'), eclipse: count('eclipse') };
+    const steps = out.dark + 2 * out.eclipse;
+    out.stopped = Math.min(steps, out.ward);
+    out.shadowSteps = steps - out.stopped;
+    // A Beacon needs no help. Otherwise count the Lights: more than KEEPERS, because the omen is one too.
+    out.kindled = !steps && (out.beacon > 0 || out.light > config.keepers);
+    return out;
   }
 
   function drawOmens(s) {
     const deck = shuffle([...Array(s.config.omens.light).fill('light'), ...Array(s.config.omens.dark).fill('dark')], s.rng);
     s.chambers.forEach((c) => {
-      c.members.forEach((m) => { if (c.plays[m] === 'search') s.players[m].hasSearch = false; });
-      c.omens = deck.splice(0, s.config.omens.perChamber);
-      const hidden = c.members.filter((m) => c.plays[m] !== 'search').map((m) => c.plays[m]);
-      c.cards = shuffle([...hidden, ...c.omens], s.rng);
-      c.dark = c.cards.filter((k) => k === 'dark').length;
-      c.light = c.cards.length - c.dark;
-      c.kindled = c.light === c.members.length + s.config.omens.perChamber; // all Light, nobody searching
+      c.members.forEach((m) => { s.players[m].once = s.players[m].once.filter((k) => k !== c.plays[m]); });
+      const hidden = c.members.map((m) => c.plays[m]).filter((k) => k !== 'search');
+      // A Veil is an ordinary Dark card by the time anyone turns it over. It only fools a searcher.
+      c.cards = shuffle([...hidden.map((k) => (k === 'veil' ? 'dark' : k)), deck.pop()], s.rng);
+      c.result = tally(c.cards, s.config);
       c.searches = c.members.filter((m) => c.plays[m] === 'search').map((by) => ({ by, target: null, saw: null, says: null, done: false }));
     });
     // A searcher whose chambermates all searched as well has nobody to look at.
@@ -144,16 +165,19 @@
     if (q.target !== null) throw new Error('That search has already been made.');
     if (!searchTargets(s, i).includes(target)) throw new Error('You can only search a face-down card in your own chamber.');
     q.target = target;
-    q.saw = chamberOf(s, i).plays[target];
+    const card = chamberOf(s, i).plays[target];
+    q.saw = card === 'veil' ? 'light' : card;
     return q.saw;
   }
+
+  const isSabotage = (card) => card === 'dark' || card === 'eclipse';
 
   function report(s, i, says) {
     expect(s, 'search');
     const q = searchOf(s, i);
     if (!q || q.target === null || q.done) throw new Error('Search first, then report.');
-    if (!['light', 'dark'].includes(says)) throw new Error('Report Light or Dark.');
-    if (!s.players[i].isSith && says !== q.saw) throw new Error('A Jedi must report the truth.');
+    if (!['clean', 'sabotage'].includes(says)) throw new Error('Report clean or sabotage.');
+    if (!s.players[i].isSith && says !== (isSabotage(q.saw) ? 'sabotage' : 'clean')) throw new Error('A Jedi must report the truth.');
     q.says = says;
     q.done = true;
     if (!pendingSearchers(s).length) resolve(s);
@@ -161,16 +185,16 @@
 
   function resolve(s) {
     s.chambers.forEach((c) => {
-      s.shadow += c.dark;
-      if (c.kindled) s.light += 1;
+      s.shadow += c.result.shadowSteps;
+      if (c.result.kindled) s.light += 1;
     });
     s.history.push({
       vigil: s.vigil,
       warden: s.warden,
-      chambers: s.chambers.map((c) => ({
-        name: c.name, members: c.members.slice(), ready: c.ready.slice(), light: c.light, dark: c.dark, kindled: c.kindled,
+      chambers: s.chambers.map((c) => Object.assign({
+        name: c.name, members: c.members.slice(), ready: c.ready.slice(),
         searches: c.searches.map((q) => ({ by: q.by, target: q.target, says: q.says })),
-      })),
+      }, c.result)),
       vote: null,
     });
     s.secrets.push(Object.assign({}, ...s.chambers.map((c) => c.plays)));
@@ -237,7 +261,8 @@
       isSith: me.isSith,
       sith: me.isSith ? s.players.map((_, p) => p).filter((p) => s.players[p].isSith) : null,
       config: s.config,
-      players: s.players.map((p) => ({ name: p.name, hasSearch: p.hasSearch })),
+      hand: playable(s, i),
+      players: s.players.map((p, k) => ({ name: p.name, hasSearch: hasSearch(s, k) })), // Search is played in public
       vigil: s.vigil, warden: s.warden, light: s.light, shadow: s.shadow, phase: s.phase,
       accusations: Object.assign({}, s.accusations),
       history: s.history,
@@ -247,14 +272,14 @@
         targets: s.phase === 'search' ? searchTargets(s, i) : null,
         saw: mine ? mine.saw : null,
         target: mine ? mine.target : null,
-        dark: mine && mine.target !== null ? c.dark : null,
+        dark: mine && mine.target !== null ? c.result.dark + c.result.eclipse : null,
       },
     };
   }
 
   return {
-    SETUPS, CHAMBER_NAMES, OMENS, FIRST_TRIBUNAL,
-    makeRng, shuffle, createGame, everyone, chamberOf, assignmentProblem, assign, act,
+    SETUPS, CHAMBER_NAMES, OMENS, SHARED, SITH_ONLY, KEEPERS, FIRST_TRIBUNAL,
+    makeRng, shuffle, createGame, everyone, chamberOf, assignmentProblem, assign, hasSearch, playable, tally, isSabotage, act,
     pendingSearchers, searchOf, searchTargets, search, report, proceed, accuse, vote, viewFor,
   };
 });

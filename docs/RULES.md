@@ -1,6 +1,6 @@
 # Secret Sith: the rulebook
 
-A hidden-traitor game for 5 to 8 players. A game takes three or four rounds, called vigils. You can play it in the browser or at a table with one ordinary deck of cards.
+A hidden-traitor game for 5 to 8 players. A game takes three to five rounds, called vigils. You can play it in the browser, or at a table with pens and paper.
 
 ## The goal
 
@@ -17,27 +17,44 @@ The Jedi are guarding their temple through a bad night, and at least one of them
 
 | Players | Sith | Chambers | Light needed | Shadow needed |
 |---|---|---|---|---|
-| 5 | 1 | 3 + 2 | 4 | 5 |
-| 6 | 1 | 2 + 2 + 2 | 5 | 6 |
-| 7 | 2 | 4 + 3 | 4 | 7 |
-| 8 | 2 | 4 + 4 | 4 | 7 |
+| 5 | 1 | 3 + 2 | 6 | 5 |
+| 6 | 1 | 2 + 2 + 2 | 5 | 5 |
+| 7 | 2 | 4 + 3 | 5 | 6 |
+| 8 | 2 | 4 + 4 | 5 | 6 |
 
 With 7 or 8 players the two Sith know each other, and convicting either one wins the game for the Jedi.
 
-Each player holds three cards: **Light**, **Dark** and **Search**. Shuffle an omen deck of 8 Light and 4 Dark. Choose the first Warden at random.
+Shuffle an omen deck of 8 Light and 4 Dark. Choose the first Warden at random.
+
+## The cards
+
+Anyone can play these:
+
+| Card | What it does | When it comes back |
+|---|---|---|
+| **Light** | Keeps watch. If no Dark turns up and two people in the chamber keep the Light, it kindles. | You always have one |
+| **Search** | Lets you look at one chambermate's card. Everyone sees you do it. | When you are Warden |
+| **Ward** | Stops one step of Shadow in your chamber. Wasted if no Dark turns up. | When you are Warden |
+| **Beacon** | Your chamber kindles even if nobody else keeps the Light. Wasted if any Dark turns up. | When you are Warden |
+
+Only a Sith can play these:
+
+| Card | What it does | When it comes back |
+|---|---|---|
+| **Dark** | Moves the Shadow one step. The omen might take the blame. | You always have one |
+| **Veil** | A Dark card that looks like a Light to anyone who searches you. | Never |
+| **Eclipse** | Moves the Shadow two steps, but shows itself as an Eclipse, so everyone knows a Sith was there. | Never |
 
 ## Each vigil
 
-1. **Set the watch.** The Warden takes back their Search card if it is spent, then sends every player to a chamber. No group may be exactly the same as one from the vigil before.
+1. **Set the watch.** The Warden takes back any Search, Ward and Beacon they have spent, then sends every player to a chamber. No group may be exactly the same as one from the vigil before.
 2. **Play a card.** Everyone puts one card face down.
-   - **Light** keeps watch. Any player may play it.
-   - **Search** lets you look at a chambermate's card. Any player who still holds one may play it.
-   - **Dark** is sabotage. Only a Sith may play it. Jedi never can.
-3. **Search.** Everyone who played Search turns it face up. Each searcher then secretly looks at one face-down card in their own chamber. If everybody else there is also searching, there is nothing to see. The Search card is now spent.
-4. **Reveal.** Deal one omen face down into each chamber. Shuffle it with the face-down cards there and turn them all up.
-   - Each **Dark** card moves the Shadow one step.
-   - If **every** card is Light and nobody searched, the chamber **kindles**: add one Light.
-5. **Report.** Each searcher tells the table what they saw. **Jedi must tell the truth.** Sith may lie.
+3. **Search.** Everyone who played Search turns it face up. Each searcher then secretly looks at one face-down card in their own chamber. If everybody else there is also searching, there is nothing to see.
+4. **Reveal.** Deal one omen face down into each chamber. Shuffle it with the face-down cards there and turn them all up. A Veil turns up as an ordinary Dark.
+   - Each **Dark** moves the Shadow one step, and an **Eclipse** moves it two.
+   - Each **Ward** in the chamber stops one of those steps.
+   - If there is no Dark and no Eclipse, the chamber **kindles** when at least two people played Light, or anyone played a Beacon. Add one Light. The omen does not count as a person, and a second Beacon adds nothing.
+5. **Report.** Each searcher tells the table whether the card they saw was **clean** or **sabotage**. **Jedi must tell the truth.** Sith may lie.
 6. **Check the tracks.** If the Shadow is full, the Sith win. If not, and the Light is full, the Jedi win.
 7. **Tribunal.** Skip this on the first vigil. Argue as long as you like. On three, everyone points at a suspect or keeps their hands down. If more than half of all players point at one person, that person is convicted and shows their role. The game is over.
 
@@ -46,23 +63,19 @@ If nobody is convicted, the next player clockwise becomes Warden and a new vigil
 ## Reading the signs
 
 - One Dark card proves nothing. The omen alone is Dark a third of the time.
-- Two Dark cards in one chamber mean at least one Sith was in it.
-- If a searcher reports Dark and the other person denies it, one of them is a Sith.
+- Two Dark cards in one chamber, or a single Eclipse, mean at least one Sith was in it.
+- If a searcher reports sabotage and the other person denies it, one of them is a Sith.
+- A clean search is a good sign, not proof. It could have been a Veil.
+- Wards and Beacons turn up without names on them. Ask who played them, and remember who claims to.
 - Everyone can see who still holds a Search card. A Sith feels safest beside people who have spent theirs.
 
-## Playing at a table with an ordinary deck
+## Playing at a table
 
-One 52-card deck covers up to eight players.
+You need pens, a cup or bowl for each chamber, and a stack of identical paper slips. The browser version has had far more testing than this one.
 
-| You need | Use |
-|---|---|
-| Light | a red number card, one per player |
-| Dark | a black number card, one per player |
-| Search | a face card, one per player |
-| Omen deck | 8 red and 4 black number cards |
-| Roles | leftover number cards for Jedi, leftover face cards for Sith |
-
-Keep the two tracks with coins or on paper, and mark the chambers with sheets of paper.
-
-- **Roles.** Deal one role card to each player, face down. With 7 or 8 players, everyone closes their eyes, the Sith open theirs to find each other, and then everyone opens their eyes together.
-- **Getting cards back without giving anything away.** After the reveal, everyone adds their unplayed Light and Dark cards, face down, to one pile with the chamber cards. Shuffle the pile, then sort it: one Light and one Dark back to each player, and the rest rebuild the omen deck. Spent Search cards stay face up in front of their owners.
+- **Roles.** Write one role per player on a slip, fold them and deal them out. With 7 or 8 players, everyone closes their eyes, the Sith open theirs to find each other, and then everyone opens their eyes together.
+- **Playing a card.** Write its first letter on a slip, in capitals so nobody's handwriting gives them away, and put it folded in front of you. Write **L**, **S**, **W**, **B**, **D** or **E**.
+- **Spent cards.** Keep a private list and cross off each one-use card as you play it. When you become Warden, un-cross Search, Ward and Beacon. Compare lists at the end of the game.
+- **Omens.** Fold 8 slips marked L and 4 marked D. Mix them every vigil and drop one into each chamber's cup with the players' slips.
+- **Leave out the Veil.** On paper, a searcher would see through it.
+- **Tracks.** Keep the Light and the Shadow with coins or tally marks.

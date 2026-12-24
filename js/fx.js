@@ -29,7 +29,7 @@
     g.fillRect(0, 0, 64, 64);
     return c;
   };
-  const DOTS = { spark: dot('255,206,92'), smoke: dot('150,45,118'), ash: dot('232,120,176') };
+  const DOTS = { spark: dot('255,206,92'), smoke: dot('150,45,118'), ash: dot('232,120,176'), frost: dot('130,196,255'), ember: dot('255,128,64') };
   const some = (a, b) => a + Math.random() * (b - a);
 
   function size() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
@@ -64,17 +64,24 @@
     frame = requestAnimationFrame(step);
   }
 
-  // Sparks for Light, smoke for Dark, from the middle of an element.
+  // What flies out when a card lands: how many, which dots, how fast, how big, and whether they rise or fall.
+  const BURSTS = {
+    light: { count: 44, art: ['spark'], speed: 260, up: 60, size: [3, 11], lift: 120 },
+    beacon: { count: 80, art: ['spark', 'ember'], speed: 380, up: 140, size: [4, 15], lift: 160 },
+    ward: { count: 40, art: ['frost'], speed: 230, up: 0, size: [4, 13], lift: 0 },
+    dark: { count: 30, art: ['smoke', 'smoke', 'ash'], speed: 130, up: 20, size: [12, 34], lift: -60 },
+    eclipse: { count: 110, art: ['smoke', 'ash', 'ash'], speed: 420, up: 20, size: [10, 44], lift: -40 },
+  };
   function burst(el, kind) {
     if (calm.matches || !el) return;
+    const b = BURSTS[kind];
     const box = el.getBoundingClientRect();
     const x = box.left + box.width / 2;
     const y = box.top + box.height / 2;
-    const light = kind === 'light';
-    for (let i = 0; i < (light ? 44 : 30); i++) {
+    for (let i = 0; i < b.count; i++) {
       const a = some(0, Math.PI * 2);
-      const v = some(30, light ? 260 : 130);
-      add({ art: light ? 'spark' : i % 3 ? 'smoke' : 'ash', x: x + some(-1, 1) * box.width * 0.2, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (light ? 60 : 20), r: light ? some(3, 11) : some(12, 34), life: some(0.7, 1.7), lift: light ? 120 : -60 });
+      const v = some(30, b.speed);
+      add({ art: b.art[i % b.art.length], x: x + some(-1, 1) * box.width * 0.2, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - b.up, r: some(...b.size), life: some(0.7, 1.7), lift: b.lift });
     }
     wake();
   }

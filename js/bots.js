@@ -10,52 +10,68 @@
   'use strict';
 
   // How a bot expects the table to behave. Used only to weigh evidence.
-  const MODEL = { sabotage: 0.55, searchJedi: 0.35, searchSith: 0.25, frame: 0.5, cover: 0.9, blunder: 0.02, gut: 1.2 };
-
+  // `search`: chance of searching while holding the card. `plays`: what goes face down otherwise.
+  const MODEL = {
+    search: { jedi: 0.34, sith: 0.2 },
+    plays: {
+      jedi: { light: 0.36, ward: 0.31, beacon: 0.33 },
+      sith: { light: 0.19, ward: 0.2, beacon: 0.19, dark: 0.22, veil: 0.12, eclipse: 0.08 },
+    },
+    frame: 0.5, cover: 0.9, blunder: 0.02, gut: 1.2,
+  };
   // Certainty a Jedi bot wants with time in hand, with little time, and with none.
   const PATIENCE = { early: 0.88, late: 0.7, now: 0.36 };
   // How a Sith bot actually behaves.
-  const HABITS = { watched: 0.35, unwatched: 0.8, frame: 0.5 };
+  const HABITS = { watched: 0.15, unwatched: 0.5, frame: 0.5, gamble: 0.12 };
+  // What a loyal bot thinks a card is worth. `mate`: chance that a chambermate keeps the Light.
+  // `scout`: the value of searching a certain traitor. `hold`: the price of using up a card.
+  // `crowd`: how much each chambermate who might also search takes off that. `whim`: how much bots vary.
+  const WORTH = { mate: 0.5, scout: 0.45, crowd: 0.4, hold: 0.02, whim: 0.12 };
 
   function combos(list, k) {
     if (k === 0) return [[]];
     return list.flatMap((x, i) => combos(list.slice(i + 1), k - 1).map((r) => [x, ...r]));
   }
 
-  // Chance that a chamber's own omens include exactly `dark` Dark cards.
-  function omenChance(dark, omens) {
-    const p = omens.dark / (omens.light + omens.dark);
-    if (dark < 0 || dark > omens.perChamber) return 0;
-    if (omens.perChamber === 1) return dark ? p : 1 - p;
-    return [(1 - p) ** 2, 2 * p * (1 - p), p * p][dark];
-  }
+  const darkOmen = (omens) => omens.dark / (omens.light + omens.dark);
 
   // How likely is one chamber's public result if exactly the players in `sith` are Sith?
+  // Tries every way the hidden cards could have been played, and adds up the ones that fit what was turned over.
   function chamberLikelihood(c, sith, omens) {
     const searchers = c.searches.map((q) => q.by);
+    const side = (m) => (sith.has(m) ? 'sith' : 'jedi');
     let base = 1;
-    c.ready.forEach((m) => {
-      const p = sith.has(m) ? MODEL.searchSith : MODEL.searchJedi;
-      base *= searchers.includes(m) ? p : 1 - p;
-    });
-    const could = c.members.filter((m) => sith.has(m) && !searchers.includes(m));
-    let total = 0;
-    for (let mask = 0; mask < 1 << could.length; mask++) {
-      const saboteurs = could.filter((_, i) => mask & (1 << i));
-      let p = omenChance(c.dark - saboteurs.length, omens);
-      if (!p) continue;
-      could.forEach((m) => { p *= saboteurs.includes(m) ? MODEL.sabotage : 1 - MODEL.sabotage; });
-      c.searches.forEach((q) => {
-        if (q.target === null) return;
-        const truth = saboteurs.includes(q.target) ? 'dark' : 'light';
-        if (!sith.has(q.by)) p *= q.says === truth ? 1 : 0;
-        else if (truth === 'dark') p *= q.says === 'light' ? MODEL.cover : 1 - MODEL.cover;
-        else if (c.dark === 0) p *= q.says === 'light' ? 1 - MODEL.blunder : MODEL.blunder;
-        else p *= q.says === 'dark' ? MODEL.frame : 1 - MODEL.frame;
+    c.ready.forEach((m) => { base *= searchers.includes(m) ? MODEL.search[side(m)] : 1 - MODEL.search[side(m)]; });
+    const hidden = c.members.filter((m) => !searchers.includes(m));
+    const left = { light: c.light, ward: c.ward, beacon: c.beacon, dark: c.dark, eclipse: c.eclipse };
+    const played = {};
+    const weigh = (k) => {
+      if (k === hidden.length) {
+        // One card is still unaccounted for: the omen.
+        let p = left.dark ? darkOmen(omens) : left.light ? 1 - darkOmen(omens) : 0;
+        c.searches.forEach((q) => {
+          if (q.target === null || !p) return;
+          const truth = engine.isSabotage(played[q.target]) ? 'sabotage' : 'clean';
+          if (!sith.has(q.by)) p *= q.says === truth ? 1 : 0;
+          else if (truth === 'sabotage') p *= q.says === 'clean' ? MODEL.cover : 1 - MODEL.cover;
+          else if (c.dark + c.eclipse === 0) p *= q.says === 'clean' ? 1 - MODEL.blunder : MODEL.blunder;
+          else p *= q.says === 'sabotage' ? MODEL.frame : 1 - MODEL.frame;
+        });
+        return p;
+      }
+      const plays = MODEL.plays[side(hidden[k])];
+      let total = 0;
+      Object.keys(plays).forEach((card) => {
+        const looks = card === 'veil' ? 'dark' : card;
+        if (!left[looks]) return;
+        left[looks] -= 1;
+        played[hidden[k]] = card;
+        total += plays[card] * weigh(k + 1);
+        left[looks] += 1;
       });
-      total += p;
-    }
-    return base * total;
+      return total;
+    };
+    return base * weigh(0);
   }
 
   // The record never changes once written, so each vigil is only weighed once per theory.
@@ -126,31 +142,55 @@
     return choice;
   }
 
-  function chooseCard(view, mind, rng) {
-    const { config, chamber, light, shadow } = view;
+  function chooseSithCard(view, mind, rng) {
+    const { config, chamber, light, shadow, hand } = view;
     const mates = chamber.members.filter((m) => m !== view.me);
-    const holds = view.players[view.me].hasSearch;
-    if (view.isSith) {
-      const partners = mates.filter((m) => view.sith.includes(m));
-      // Sabotage is safest beside people whose Search card is already spent.
-      const watched = mates.some((m) => view.players[m].hasSearch && !view.sith.includes(m));
-      let p = watched ? HABITS.watched : HABITS.unwatched;
-      const heat = suspicion(view, null, true)[view.me];
-      if (heat > 0.5) p *= 0.6;
-      if (partners.length) p *= 0.6;
-      if (light >= config.lightGoal - 2) p = Math.max(p, 0.85);
-      if (shadow >= config.shadowGoal - 2) p = Math.max(p, 0.8);
-      if (rng() < p) return 'dark';
-      return holds && rng() < 0.4 ? 'search' : 'light';
+    const jedi = mates.filter((m) => !view.sith.includes(m));
+    const left = config.shadowGoal - shadow;
+    // Sabotage is safest beside people whose Search card is already spent.
+    const watched = jedi.some((m) => view.players[m].hasSearch);
+    let p = watched ? HABITS.watched : HABITS.unwatched;
+    if (suspicion(view, null, true)[view.me] > 0.5) p *= 0.6;
+    if (jedi.length < mates.length) p *= 0.6;
+    if (light >= config.lightGoal - 2) p = Math.max(p, 0.85);
+    if (left <= 2) p = Math.max(p, 0.8);
+    if (rng() < p) {
+      // An Eclipse gives away that a Sith was here, so save it to finish, or to hide in a crowd.
+      if (hand.includes('eclipse') && rng() < (left <= 2 ? 0.85 : HABITS.gamble * (jedi.length - 1))) return 'eclipse';
+      return hand.includes('veil') && watched && rng() < 0.6 ? 'veil' : 'dark';
     }
-    if (!holds) return 'light';
-    const sus = suspicion(view, mind);
-    const worst = Math.max(...mates.map((m) => sus[m]));
-    let p = 0.12 + 0.75 * worst;
-    if (worst === 0) p = 0;
-    if (light >= config.lightGoal - 1) p *= 0.6;
-    return rng() < p ? 'search' : 'light';
+    // Otherwise play what a loyal member of the watch would, so that hiding never stands out.
+    const cover = hand.filter((k) => ['light', 'search', 'ward'].includes(k) || (k === 'beacon' && light < config.lightGoal - 2));
+    return loyalCard(view, cover, suspicion(view, mind, true), rng);
   }
+
+  function loyalCard(view, hand, sus, rng) {
+    const { config, chamber } = view;
+    const mates = chamber.members.filter((m) => m !== view.me);
+    const { light: idle, ward, beacon } = MODEL.plays.sith;
+    const calm = mates.reduce((p, m) => p * (1 - sus[m] * (1 - idle - ward - beacon)), 1) * (1 - darkOmen(config.omens));
+    // A step matters more the closer its track is to full.
+    const light = 1 / Math.max(1, config.lightGoal - view.light);
+    const shadow = 1 / Math.max(1, config.shadowGoal - view.shadow);
+    // Chance that at least one, or at least two, of the others keep the Light.
+    const none = (1 - WORTH.mate) ** mates.length;
+    const one = mates.length * WORTH.mate * (1 - WORTH.mate) ** (mates.length - 1);
+    const mine = calm * (1 - none) * light;
+    const theirs = calm * (1 - none - one) * light;
+    // Everyone hears a search report, so a second searcher in the same chamber adds little.
+    const rivals = mates.filter((m) => view.players[m].hasSearch).length;
+    const worth = {
+      light: mine,
+      beacon: calm * light - WORTH.hold,
+      ward: theirs + (1 - calm) * shadow - WORTH.hold,
+      search: theirs + (WORTH.scout * Math.max(...mates.map((m) => sus[m]))) / (1 + WORTH.crowd * rivals) - WORTH.hold,
+    };
+    const score = {};
+    hand.forEach((k) => { score[k] = worth[k] + rng() * WORTH.whim; });
+    return best(hand, (k) => score[k]);
+  }
+
+  const chooseCard = (view, mind, rng) => (view.isSith ? chooseSithCard(view, mind, rng) : loyalCard(view, view.hand, suspicion(view, mind), rng));
 
   function chooseTarget(view, mind, rng) {
     const targets = view.chamber.targets;
@@ -161,16 +201,17 @@
 
   function chooseReport(view, mind, rng) {
     const { saw, target, dark } = view.chamber;
-    if (!view.isSith) return saw;
-    if (view.sith.includes(target)) return 'light';
-    if (dark === 0) return 'light';
-    return rng() < HABITS.frame ? 'dark' : 'light';
+    if (!view.isSith) return engine.isSabotage(saw) ? 'sabotage' : 'clean';
+    if (view.sith.includes(target)) return 'clean';
+    if (dark === 0) return 'clean'; // anything else would be a provable lie
+    return rng() < HABITS.frame ? 'sabotage' : 'clean';
   }
 
   // How sure this seat wants to be before convicting. It drops as the Shadow closes in.
   function neededCertainty(view, mind) {
     const { omens, sizes, sith, shadowGoal } = view.config;
-    const perVigil = sizes.length * omens.perChamber * (omens.dark / (omens.light + omens.dark)) + sith * MODEL.sabotage;
+    const { dark, veil, eclipse } = MODEL.plays.sith;
+    const perVigil = sizes.length * darkOmen(omens) + sith * (dark + veil + 2 * eclipse);
     const vigilsLeft = (shadowGoal - view.shadow) / perVigil;
     const bar = vigilsLeft > 2 ? PATIENCE.early : vigilsLeft > 1.2 ? PATIENCE.late : PATIENCE.now;
     return bar + mind.nerve;
@@ -204,22 +245,24 @@
     const now = view.history[view.history.length - 1];
     const mine = now.chambers.find((c) => c.members.includes(view.me));
     const search = mine.searches.find((q) => q.by === view.me && q.target !== null);
-    const against = now.chambers.flatMap((c) => c.searches).find((q) => q.target === view.me && q.says === 'dark');
+    const against = now.chambers.flatMap((c) => c.searches).find((q) => q.target === view.me && q.says === 'sabotage');
 
-    if (against) return { text: `${view.players[against.by].name} is lying. I played Light, and only a Sith would say otherwise.`, target: against.by };
-    if (search && search.says === 'dark') return { text: `I turned over ${view.players[search.target].name}'s card myself. It was Dark.`, target: search.target };
-    const lie = view.history.flatMap((v) => v.chambers).find((c) => c.dark === 0 && c.searches.some((q) => q.by === mark && q.says === 'dark'));
-    if (lie) return { text: pick([`${name} reported Dark from the ${lie.name}, and there was no Dark card in it. That is a lie.`, `Check the record. ${name} claims a Dark card that was never there.`, `${name} lied to this Council. I need nothing else.`]), target: mark };
-    const stained = view.history.filter((v) => v.chambers.some((c) => c.dark && c.members.includes(mark))).length;
-    const twice = view.history.some((v) => v.chambers.some((c) => c.dark > view.config.omens.perChamber && c.members.includes(mark)));
+    if (against) return { text: `${view.players[against.by].name} is lying. My card was clean, and only a Sith would say otherwise.`, target: against.by };
+    if (search && search.says === 'sabotage') return { text: `I turned over ${view.players[search.target].name}'s card myself. It was sabotage.`, target: search.target };
+    const lie = view.history.flatMap((v) => v.chambers).find((c) => c.dark + c.eclipse === 0 && c.searches.some((q) => q.by === mark && q.says === 'sabotage'));
+    if (lie) return { text: pick([`${name} reported sabotage in the ${lie.name}, and there was none. That is a lie.`, `Check the record. ${name} claims sabotage that never happened.`, `${name} lied to this Council. I need nothing else.`]), target: mark };
+    const stained = view.history.filter((v) => v.chambers.some((c) => c.dark + c.eclipse && c.members.includes(mark))).length;
+    const twice = view.history.some((v) => v.chambers.some((c) => c.dark > 1 && c.members.includes(mark)));
+    const eclipsed = view.history.some((v) => v.chambers.some((c) => c.eclipse && c.members.includes(mark) && !c.searches.some((q) => q.by === mark)));
     const typical = view.config.sith / view.players.length;
     if (sus[mark] < typical * 1.25) {
       return { text: pick(['One bad omen proves nothing. Keep watching.', 'I have no name for you yet.', 'It could still be any of us.', 'Give it another vigil before we ruin someone.', 'If we guess wrong, we hand them the temple.', 'I would rather search again than vote tonight.', 'Nothing I saw tonight points to one person.']), target: null };
     }
+    if (eclipsed) return { text: pick([`The temple never deals an Eclipse. A person played that, and ${name} was in the room.`, `Somebody chose that Eclipse. I think it was ${name}.`, `${name} was in that chamber when the sun went out. That is enough for me.`]), target: mark };
     if (twice) return { text: pick([`Two Dark cards in one chamber. The temple only deals one. ${name} was standing in it.`, `One omen cannot explain two Dark cards. I think ${name} can.`, `Somebody in that chamber played Dark. My money is on ${name}.`]), target: mark };
     if (stained >= 2) return { text: pick([`${['Two', 'Three', 'Four', 'Five'][stained - 2] || 'All those'} stained vigils, and ${name} was there for each of them.`, `Look at the record. The Dark keeps finding ${name}.`, `Bad luck follows ${name} around. I have stopped believing in luck.`]), target: mark };
     return { text: pick([`I would like to see ${name} seated with someone I trust.`, `If you made me choose tonight, I would say ${name}.`, `Search ${name} next time. That is all I ask.`]), target: mark };
   }
 
-  return { MODEL, HABITS, PATIENCE, createMind, suspicion, chooseGroups, chooseCard, chooseTarget, chooseReport, chooseVote, speak };
+  return { MODEL, HABITS, PATIENCE, WORTH, createMind, suspicion, chooseGroups, chooseCard, chooseTarget, chooseReport, chooseVote, speak };
 });

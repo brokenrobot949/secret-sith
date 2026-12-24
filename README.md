@@ -6,16 +6,17 @@ One of the Jedi on watch tonight is a Sith. Find out who before the Shadow cover
 
 Secret Sith is a hidden-traitor deduction game for 5 to 8 players. Play alone against bots, or pass one device around the table. It runs in any modern browser with nothing to install.
 
-![Three chambers after the reveal: one filled with smoke by a Dark card, two glowing, under a partly eclipsed sun](docs/screenshot.jpg)
+![Three chambers after the reveal: a Ward shields the first, two Dark cards fill the second with smoke, and the third glows, under a partly eclipsed sun](docs/screenshot.jpg)
 
 ## How it works
 
 - Each vigil, the Warden sends everyone to guard the temple in small groups.
-- Everyone secretly plays a card: **Light** to keep watch, **Search** to look at a chambermate's card, or, if you are a Sith, **Dark** to sabotage.
+- Everyone secretly plays a card. **Light** keeps watch, **Search** looks at a chambermate's card, **Ward** holds back the Shadow, and **Beacon** lights a chamber alone.
+- A Sith can also play **Dark** to sabotage, a **Veil** that fools a searcher, or an **Eclipse** that does double damage and gives the game away.
 - The temple adds one random omen to every chamber, so a Dark card might be a traitor or just bad luck.
 - Then the Council argues. It gets **one conviction**, and that ends the game, right or wrong.
 
-The [full rules](docs/RULES.md) include how to play at a table with an ordinary deck of cards. The [design notes](docs/DESIGN.md) cover how the game was balanced and what still needs work.
+The [full rules](docs/RULES.md) include how to play at a table with pens and paper. The [design notes](docs/DESIGN.md) cover how the game was balanced and what still needs work.
 
 ## Play it
 

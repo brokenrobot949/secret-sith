@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const art = require('../js/art.js');
-const { SETUPS, CHAMBER_NAMES } = require('../js/engine.js');
+const { SETUPS, CHAMBER_NAMES, SHARED, SITH_ONLY } = require('../js/engine.js');
 
 const pictures = () => [
   art.wordmark(), art.role(true), art.role(false),
@@ -15,6 +15,10 @@ const pictures = () => [
 test('there is a face for every seat and a picture for every chamber', () => {
   assert.equal(art.PEOPLE.length, Math.max(...Object.keys(SETUPS).map(Number)));
   assert.equal(art.ROOMS.length, CHAMBER_NAMES.length);
+});
+
+test('there is a picture for every card', () => {
+  assert.deepEqual(Object.keys(art.CARDS).sort(), ['back', 'light', 'dark', ...SHARED, ...SITH_ONLY].sort());
 });
 
 test('the bridge has one lantern for each step of the Light track', () => {
