@@ -4,7 +4,7 @@
  */
 (function () {
   'use strict';
-  const { engine, bots } = window.SecretSith;
+  const { engine, bots, names: namer } = window.SecretSith;
   const $ = (sel, el) => (el || document).querySelector(sel);
   const app = $('#app');
   const bar = $('#bar');
@@ -33,6 +33,7 @@
     dark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z" fill="none" stroke="#e9c9e0" stroke-width="2"/><path d="M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z" fill="#e9c9e0"/></svg>',
     search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="#16262b" stroke-width="2.6"/><path d="m15 15 7 7" stroke="#16262b" stroke-width="3"/></svg>',
   };
+  const DICE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><g fill="currentColor"><circle cx="8" cy="8" r="1.8"/><circle cx="16" cy="8" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="8" cy="16" r="1.8"/><circle cx="16" cy="16" r="1.8"/></g></svg>';
   const CARD_NAME = { light: 'Light', dark: 'Dark', search: 'Search' };
   const MARKS = ['Unsure', 'Trust', 'Suspect'];
 
@@ -239,14 +240,14 @@
   }
 
   function home() {
-    const seat = (i) => `<div><input type="text" name="n${i}" maxlength="18" aria-label="Name for seat ${i + 1}" placeholder="${CAST[i]}" value="${esc(setup.seats[i].name)}"><select name="h${i}" aria-label="Seat ${i + 1} is played by"><option value="1"${setup.seats[i].human ? ' selected' : ''}>Person</option><option value=""${setup.seats[i].human ? '' : ' selected'}>Bot</option></select></div>`;
+    const seat = (i) => `<div><input type="text" name="n${i}" maxlength="18" aria-label="Name for seat ${i + 1}" placeholder="${CAST[i]}" value="${esc(setup.seats[i].name)}"><button class="plain dice" type="button" data-do="name" data-field="n${i}" aria-label="Random name for seat ${i + 1}" title="Random name">${DICE}</button><select name="h${i}" aria-label="Seat ${i + 1} is played by"><option value="1"${setup.seats[i].human ? ' selected' : ''}>Person</option><option value=""${setup.seats[i].human ? '' : ' selected'}>Bot</option></select></div>`;
     const radio = (field, value, label) => `<label class="word"><input type="radio" name="${field}" value="${value}"${String(setup[field]) === String(value) ? ' checked' : ''}>${label}</label>`;
     return `<div class="home"><div class="stack"><svg class="sky" viewBox="0 0 320 190" aria-hidden="true"><path d="M0 190V130h34V98h20v32h40V84l26-30 26 30v46h30V70h18V40l22-26 22 26v30h18v60h30v-22h20v22h14v60Z" fill="#16262b"/><circle cx="66" cy="44" r="30" fill="#f0b429"/><circle cx="48" cy="40" r="29" fill="#4a1d3f"/><g fill="#f0b429"><path d="M112 96h16v20h-16zM208 52h16v22h-16zM208 92h16v22h-16zM40 108h8v12h-8zM292 116h8v12h-8z"/></g></svg>
       <h2>One of the Jedi on watch tonight is a Sith.</h2><p class="lede">Send people to guard the temple in small groups. When a chamber goes Dark, was it a bad omen or a traitor? The Council gets one conviction, so be sure.</p></div>
       <form class="panel stack" data-form="start"><fieldset class="choice"><legend>How are you playing?</legend><div class="chips">${radio('mode', 'solo', 'Alone, with bots')}${radio('mode', 'pass', 'Together, passing one device')}</div></fieldset>
       <fieldset class="choice"><legend>Seats at the table</legend><div class="chips">${[5, 6, 7, 8].map((n) => radio('count', n, n)).join('')}</div></fieldset>
       <p class="soft">${engine.SETUPS[setup.count].sith === 1 ? 'One Sith hides at this table.' : 'Two Sith hide at this table, and they know each other.'}</p>
-      ${setup.mode === 'solo' ? `<label class="field"><span>Your name</span><input type="text" name="you" maxlength="18" value="${esc(setup.you)}" placeholder="${CAST[0]}"></label>` : `<div class="seatlist">${Array.from({ length: setup.count }, (_, i) => seat(i)).join('')}</div>`}
+      ${setup.mode === 'solo' ? `<div class="field"><label for="you">Your name</label><div class="with-dice"><input type="text" id="you" name="you" maxlength="18" value="${esc(setup.you)}" placeholder="${CAST[0]}"><button class="plain dice" type="button" data-do="name" data-field="you">${DICE} Random name</button></div></div>` : `<div class="seatlist">${Array.from({ length: setup.count }, (_, i) => seat(i)).join('')}</div>`}
       <div class="row"><button class="go" type="submit">Take your seats</button><button class="plain" type="button" data-do="rules">How to play</button></div></form></div>`;
   }
 
@@ -389,6 +390,12 @@
       else toTribunal();
     },
     next: toAssign,
+    name: (d) => {
+      const form = $('[data-form=start]');
+      const taken = [...form.querySelectorAll('input[type=text]')].map((x) => x.value);
+      form.elements[d.field].value = namer.randomName(Math.random, [...taken, ...CAST]);
+      keepNames(form);
+    },
     mark: (d) => {
       ui.marks[d.i] = (ui.marks[d.i] + 1) % MARKS.length;
       draw();

@@ -168,7 +168,10 @@ button.who:hover .sigil { box-shadow: 0 0 0 3px var(--act); }
 .field { display: grid; gap: .35rem; }
 .field input[type=text] { border: 1.5px solid var(--ink-soft); border-radius: 6px; padding: .5rem .7rem; background: #fff; width: 100%; }
 .seatlist { display: grid; gap: .5rem; }
-.seatlist > div { display: grid; grid-template-columns: 1fr auto; gap: .5rem; }
+.seatlist > div { display: grid; grid-template-columns: 1fr auto auto; gap: .5rem; }
+.with-dice { display: grid; grid-template-columns: 1fr auto; gap: .5rem; }
+.dice { display: inline-flex; align-items: center; gap: .5rem; padding: .45rem .7rem; }
+.dice svg { width: 22px; height: 22px; flex: none; }
 .seatlist select { border: 1.5px solid var(--ink-soft); border-radius: 6px; background: #fff; padding: .4rem; }
 
 dialog { border: 0; border-radius: 10px; background: var(--panel); color: var(--ink); max-width: 44rem; width: calc(100% - 2rem); max-height: 86vh; padding: 1.5rem; }

@@ -31,6 +31,7 @@ The game is plain HTML, CSS and JavaScript with no dependencies. Node 22 or newe
 |---|---|
 | `js/engine.js` | Rules and balance numbers |
 | `js/bots.js` | Computer players |
+| `js/names.js` | Random name generator |
 | `js/ui.js`, `css/style.css` | The browser table |
 | `tools/simulate.js` | Plays thousands of bot games to check balance |
 
