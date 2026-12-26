@@ -3,6 +3,7 @@
  * Plays bot-only games and prints who wins and how.
  *   node tools/simulate.js [games per table size]
  *   node tools/simulate.js [games per table size] rooms     what each room power does to the odds
+ *   node tools/simulate.js [games per table size] both      what changes when the Jedi must convict both Sith
  */
 'use strict';
 const os = require('os');
@@ -22,7 +23,7 @@ function playGame(n, seed, config, habits) {
     if (s.phase === 'assign') {
       engine.assign(s, bots.chooseGroups(view(s.warden), minds[s.warden], rng, (g) => !engine.assignmentProblem(s, g)));
     } else if (s.phase === 'act') {
-      s.choices.push(engine.everyone(s).map((i) => engine.playable(s, i).length));
+      s.choices.push(s.players.map((_, i) => engine.playable(s, i).length));
       engine.everyone(s).forEach((i) => {
         const habit = s.players[i].isSith ? h.sith : h.jedi;
         engine.act(s, i, (habit && habit(view(i), rng, minds[i])) || bots.chooseCard(view(i), minds[i], rng));
@@ -150,6 +151,16 @@ async function roomReport(games) {
   }).join('\n')));
 }
 
+// The usual game beside the longer hunt, which needs two Sith.
+async function bothReport(games) {
+  const PARTS = 2;
+  const kinds = [7, 8].flatMap((n) => [false, true].flatMap((powers) => [false, true].map((both) => ({ n, config: { powers, both } }))));
+  const each = Math.ceil(games / PARTS);
+  const rs = await runJobs(kinds.flatMap((k) => Array.from({ length: PARTS }, (_, p) => Object.assign({ games: each, from: p * each }, k))));
+  console.log(`${each * PARTS} bot-only games per row\n\n${HEAD}`);
+  kinds.forEach(({ n, config }, i) => console.log(row(`${n}p${config.powers ? ' powers' : ''}${config.both ? ', find both' : ''}`, merge(rs.slice(i * PARTS, (i + 1) * PARTS)), each * PARTS)));
+}
+
 if (!isMainThread && workerData === 'simulate') {
   parentPort.on('message', ([i, j]) => {
     if (j.patience) Object.assign(bots.PATIENCE, j.patience);
@@ -161,6 +172,8 @@ if (!isMainThread && workerData === 'simulate') {
   });
 } else if (require.main === module && process.argv[3] === 'rooms') {
   roomReport(Number(process.argv[2]) || 8000);
+} else if (require.main === module && process.argv[3] === 'both') {
+  bothReport(Number(process.argv[2]) || 3000);
 } else if (require.main === module) {
   const games = Number(process.argv[2]) || 2000;
   const jobs = [5, 6, 7, 8].map((n) => ({ label: `${n} players`, n, games }));

@@ -8,7 +8,7 @@ Everything else supports that question:
 
 - **Evidence you can argue about.** The temple deals its own omen into every chamber, so a single Dark card always has an innocent explanation.
 - **Everyone has a choice.** A Jedi can bet on a calm night (Beacon), bet on a bad one (Ward), pay for information (Search) or save those for later (Light). A Sith picks between sabotage, hiding and framing somebody, and has two one-off tricks.
-- **Nobody sits out.** A conviction ends the game, so there is no elimination.
+- **Nobody sits out.** A conviction ends the game, so there is no elimination. The optional [hunt for both Sith](#hunting-both-sith) is the one exception.
 - **The record is public.** The table shows what turned up around each person, so the arguing is about what it means and not about who remembers it.
 
 ## How the rules got here
@@ -94,6 +94,35 @@ What the simulator changed:
 The bots know every power. They sabotage less where the omen is set apart and more where Dark counts double, and a loyal Warden steers a suspect towards the rooms where sabotage shows. How strongly is a guess, set in `HABITS` and `SEATING` in [`js/bots.js`](../js/bots.js).
 
 To add a room, give it an entry in `ROOMS` in [`js/engine.js`](../js/engine.js) and a picture with the same id in [`js/art.js`](../js/art.js).
+
+## Hunting both Sith
+
+With 7 or 8 players, the start screen offers a longer game where the Jedi must convict both Sith. It is off by default, because "do we know enough yet?" is sharpest when one conviction settles everything.
+
+On its own, the rule turns the game over to the Sith. With room powers on, the Jedi win rate fell from about 69% to 43% with 7 players and 46% with 8. Finding the second Sith takes longer, and the Shadow fills while they look. These were the ways to win it back:
+
+| Change | Result with 7 and 8 players |
+|---|---|
+| The first wrong conviction costs 2 or 3 Shadow instead of the game | 42 to 47%. The Shadow finished those games instead |
+| A Shadow track 3 steps longer | 64 and 72%, but the tables needed different amounts |
+| Catching the first Sith pushes the Shadow back 3 | 57 and 60% |
+| **That, and a Shadow track 1 step longer** | About level with the usual game at both sizes |
+
+This is where it ended up, from `node tools/simulate.js 4000 both`:
+
+| | Jedi win | Average vigils | Sith convicted | Light filled | Jedi framed | Shadow filled |
+|---|---|---|---|---|---|---|
+| 7 players, powers off | 63.3% | 5.9 | 21.4% | 42.0% | 20.6% | 16.1% |
+| 7 players, powers on | 64.7% | 5.4 | 21.8% | 42.9% | 19.3% | 16.0% |
+| 8 players, powers off | 65.5% | 5.8 | 21.3% | 44.3% | 19.1% | 15.3% |
+| 8 players, powers on | 68.5% | 5.4 | 22.4% | 46.0% | 18.9% | 12.6% |
+
+Two things to know about it:
+
+- **The Light track decides more games than the Council does.** That is the reverse of the usual game with 7 or 8 players.
+- **The first Sith caught sits out**, for about two vigils in the simulator. They still win if their partner does, and in a game against bots they can watch the rest or skip through it.
+
+The bots do not read the voting record, and a Sith bot never votes against its partner to look loyal. People will do both, so these numbers are rougher than the rest. The settings are in `BOTH` in [`js/engine.js`](../js/engine.js).
 
 ## Known weak spots
 

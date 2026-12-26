@@ -54,13 +54,14 @@
       at, players: s.players.length, side: jedi ? 'jedi' : 'sith', won: (s.winner === 'jedi') === jedi, reason: s.reason, vigils: s.history.length,
       shadowLeft: s.config.shadowGoal - s.shadow,
       cards: Object.fromEntries(CARDS.map((k) => [k, 0])),
-      last: s.secrets[last][i], // the card played on the final vigil
-      votes: 0, hits: 0, against: 0, clinched: false,
+      last: s.secrets[last][i] || null, // the card played on the final vigil, if this seat was still at the table
+      votes: 0, hits: 0, against: 0, clinched: false, swift: false,
       wards: 0, beacons: 0, finds: 0, fooled: 0,
     };
     s.history.forEach((v, k) => {
       const card = s.secrets[k][i];
       const c = v.chambers.find((x) => x.members.includes(i));
+      if (!c) return; // a Sith who had already been caught
       r.cards[card] += 1;
       // Playing a Sith's part badly is not worth rewarding, so these only count for a Jedi.
       if (jedi && card === 'ward' && c.stopped) r.wards += 1;
@@ -72,7 +73,7 @@
       if (mine !== null && mine !== undefined) {
         r.votes += 1;
         if (jedi && isSith(mine)) r.hits += 1;
-        if (jedi && v.vote.wasSith && mine === v.vote.convicted) r.clinched = true;
+        if (jedi && v.vote.wasSith && mine === v.vote.convicted) { r.clinched = true; if (v.vigil === engine.FIRST_TRIBUNAL) r.swift = true; }
       }
       r.against += v.vote.tally[i] || 0;
     });
@@ -121,7 +122,7 @@
     { id: 'long-shadow', name: 'Long Shadow', text: 'Win 5 games as a Sith.', metal: 'gold', icon: 'mask', goal: 5, value: (g) => count(g, sithWin) },
     { id: 'case-closed', name: 'Case Closed', text: 'As a Jedi, cast one of the votes that convicts a Sith.', metal: 'bronze', icon: 'vote', goal: 1, value: (g) => count(g, (x) => x.clinched) },
     { id: 'never-in-doubt', name: 'Never in Doubt', text: 'Win as a Jedi with at least two votes cast, all of them for a Sith.', metal: 'silver', icon: 'star', goal: 1, value: (g) => count(g, (x) => jediWin(x) && x.votes >= 2 && x.hits === x.votes) },
-    { id: 'swift-justice', name: 'Swift Justice', text: 'As a Jedi, help convict a Sith at the very first tribunal.', metal: 'silver', icon: 'bolt', goal: 1, value: (g) => count(g, (x) => x.clinched && x.vigils === engine.FIRST_TRIBUNAL) },
+    { id: 'swift-justice', name: 'Swift Justice', text: 'As a Jedi, help convict a Sith at the very first tribunal.', metal: 'silver', icon: 'bolt', goal: 1, value: (g) => count(g, (x) => x.swift || (x.clinched && x.vigils === engine.FIRST_TRIBUNAL)) }, // older games have no `swift`
     { id: 'lantern-light', name: 'By Lantern Light', text: 'Win as a Jedi by filling the Light track.', metal: 'bronze', icon: 'lantern', goal: 1, value: (g) => count(g, (x) => jediWin(x) && x.reason === 'light') },
     { id: 'brink', name: 'Brink of Night', text: 'Win as a Jedi with the Shadow one step from full.', metal: 'silver', icon: 'crescent', goal: 1, value: (g) => count(g, (x) => jediWin(x) && x.shadowLeft === 1) },
     { id: 'sharp-eyes', name: 'Sharp Eyes', text: 'As a Jedi, find sabotage with 5 Searches.', metal: 'gold', icon: 'eye', goal: 5, value: (g) => sum(g, (x) => x.finds) },

@@ -113,7 +113,8 @@
     const omens = view.config.omens;
     const out = Array(n).fill(0);
     let sum = 0;
-    combos(pool, view.config.sith).forEach((theory) => {
+    // Whoever has been caught is part of every theory.
+    combos(pool, view.config.sith).filter((t) => view.out.every((i) => t.includes(i))).forEach((theory) => {
       const sith = new Set(theory);
       const key = theory.join();
       let w = 1;
@@ -132,11 +133,12 @@
     return sum ? out.map((x) => x / sum) : out.map((_, i) => (pool.includes(i) ? 1 / pool.length : 0));
   }
 
-  const others = (view) => view.players.map((_, i) => i).filter((i) => i !== view.me);
+  const seated = (view) => view.players.map((_, i) => i).filter((i) => !view.out.includes(i));
+  const others = (view) => seated(view).filter((i) => i !== view.me);
   const best = (list, score) => list.reduce((a, b) => (score(b) > score(a) ? b : a));
 
   function randomGroups(view, rng) {
-    const seats = engine.shuffle(view.players.map((_, i) => i), rng);
+    const seats = engine.shuffle(seated(view), rng);
     return view.config.sizes.map((size) => seats.splice(0, size));
   }
 
@@ -242,7 +244,7 @@
   function neededCertainty(view, mind) {
     const { omens, sith, shadowGoal } = view.config;
     const { dark, veil, eclipse } = MODEL.plays.sith;
-    const perVigil = view.rooms.reduce((t, r) => t + r.power.omens * r.power.darkSteps, 0) * darkOmen(omens) + sith * (dark + veil + 2 * eclipse);
+    const perVigil = view.rooms.reduce((t, r) => t + r.power.omens * r.power.darkSteps, 0) * darkOmen(omens) + (sith - view.out.length) * (dark + veil + 2 * eclipse);
     const vigilsLeft = (shadowGoal - view.shadow) / perVigil;
     const bar = vigilsLeft > 2 ? PATIENCE.early : vigilsLeft > 1.2 ? PATIENCE.late : PATIENCE.now;
     return bar + mind.nerve;
@@ -287,7 +289,7 @@
     const twice = proof.some((c) => !c.power.shown && c.power.omens === 1);
     const seen = proof.find((c) => c.power.shown || c.power.omens > 1);
     const eclipsed = view.history.some((v) => v.chambers.some((c) => c.eclipse && c.members.includes(mark) && !c.searches.some((q) => q.by === mark)));
-    const typical = view.config.sith / view.players.length;
+    const typical = (view.config.sith - view.out.length) / seated(view).length;
     if (sus[mark] < typical * 1.25) {
       return { text: pick(['One bad omen proves nothing. Keep watching.', 'I have no name for you yet.', 'It could still be any of us.', 'Give it another vigil before we ruin someone.', 'If we guess wrong, we hand them the temple.', 'I would rather search again than vote tonight.', 'Nothing I saw tonight points to one person.']), target: null };
     }

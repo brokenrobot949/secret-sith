@@ -23,6 +23,10 @@
   const SITH_ONLY = ['veil', 'eclipse']; // these never come back
   const KEEPERS = 2; // how many people must keep the Light for a chamber to kindle without a Beacon
   const FIRST_TRIBUNAL = 2; // nobody knows anything on the first night
+  // An optional longer hunt for tables with two Sith: the Council has to convict them both.
+  // The first one caught leaves the table. That takes longer, so the Shadow track grows by `shadowGoal`,
+  // and catching the first one pushes the Shadow back by `relief`. `sizes` seats whoever is left.
+  const BOTH = { shadowGoal: 1, relief: 3, sizes: { 7: [4, 3], 6: [3, 3] } };
   // The temple's rooms. Each game draws as many as it needs and keeps them to the end.
   // `power` is how a room bends the rules when room powers are on, and `rule` says it in words.
   const PLAIN = { omens: 1, shown: false, darkSteps: 1, wardKeeps: false, beaconHolds: false, keeps: [], refills: [], honest: false, shadowGoal: 0 };
@@ -61,7 +65,9 @@
     const n = opts.names.length;
     if (!SETUPS[n]) throw new Error('Secret Sith needs 5 to 8 players.');
     const rng = opts.rng || makeRng(opts.seed === undefined ? Date.now() : opts.seed);
-    const config = Object.assign({ omens: OMENS, firstTribunal: FIRST_TRIBUNAL, keepers: KEEPERS, powers: false }, SETUPS[n], opts.config || {});
+    const config = Object.assign({ omens: OMENS, firstTribunal: FIRST_TRIBUNAL, keepers: KEEPERS, powers: false, both: false }, SETUPS[n], opts.config || {});
+    config.both = config.both && config.sith > 1;
+    if (config.both) config.shadowGoal += BOTH.shadowGoal;
     // config.rooms can name the rooms to use. Otherwise the temple picks.
     const drawn = config.rooms ? config.rooms.map((id) => ROOMS.find((r) => r.id === id)) : shuffle(ROOMS, rng).slice(0, config.sizes.length);
     // A room that makes the Shadow move faster can also ask for more of it.
@@ -75,6 +81,7 @@
         name, human: !!(opts.humans && opts.humans[i]), isSith: sith.includes(i),
         once: sith.includes(i) ? [...SHARED, ...SITH_ONLY] : SHARED.slice(),
       })),
+      out: [], // Sith who were caught while there was still another to find
       vigil: 1,
       warden: Math.floor(rng() * n),
       light: 0,
@@ -90,7 +97,8 @@
     return state;
   }
 
-  const everyone = (s) => s.players.map((_, i) => i);
+  // Everyone still at the table.
+  const everyone = (s) => s.players.map((_, i) => i).filter((i) => !s.out.includes(i));
   const chamberOf = (s, i) => s.chambers.find((c) => c.members.includes(i));
   const hasSearch = (s, i) => s.players[i].once.includes('search');
   // Every card player i could legally play right now.
@@ -244,29 +252,35 @@
   }
 
   // votes: { voterIndex: suspectIndex | null }. More than half the table must agree to convict.
-  // A conviction ends the game, right or wrong.
+  // A conviction ends the game, right or wrong, unless it was right and there is another Sith to find.
   function vote(s, votes) {
     expect(s, 'tribunal');
     const tally = {};
     everyone(s).forEach((v) => {
       const t = votes[v];
       if (t === null || t === undefined) return;
-      if (!s.players[t] || t === v) throw new Error('Vote for somebody else at the table, or for nobody.');
+      if (!everyone(s).includes(t) || t === v) throw new Error('Vote for somebody else at the table, or for nobody.');
       tally[t] = (tally[t] || 0) + 1;
     });
-    const found = Object.keys(tally).find((t) => tally[t] > s.players.length / 2);
+    const found = Object.keys(tally).find((t) => tally[t] > everyone(s).length / 2);
     const convicted = found === undefined ? null : Number(found);
     const wasSith = convicted === null ? null : s.players[convicted].isSith;
     const result = { votes: Object.assign({}, votes), tally, convicted, wasSith };
     s.history[s.history.length - 1].vote = result;
-    if (convicted !== null) finish(s, wasSith ? 'jedi' : 'sith', wasSith ? 'convicted' : 'wrongConviction');
+    if (wasSith && s.config.both && s.out.length + 1 < s.config.sith) {
+      s.out.push(convicted);
+      result.eased = Math.min(s.shadow, BOTH.relief);
+      s.shadow -= result.eased;
+      s.config.sizes = BOTH.sizes[everyone(s).length];
+      nextVigil(s);
+    } else if (convicted !== null) finish(s, wasSith ? 'jedi' : 'sith', wasSith ? 'convicted' : 'wrongConviction');
     else nextVigil(s);
     return result;
   }
 
   function nextVigil(s) {
     s.vigil += 1;
-    s.warden = (s.warden + 1) % s.players.length;
+    do s.warden = (s.warden + 1) % s.players.length; while (s.out.includes(s.warden));
     s.chambers = [];
     s.phase = 'assign';
   }
@@ -291,6 +305,7 @@
       players: s.players.map((p, k) => ({ name: p.name, hasSearch: hasSearch(s, k) })), // Search is played in public
       vigil: s.vigil, warden: s.warden, light: s.light, shadow: s.shadow, phase: s.phase,
       rooms: s.rooms,
+      out: s.out.slice(),
       accusations: Object.assign({}, s.accusations),
       history: s.history,
       chamber: c && {
@@ -305,7 +320,7 @@
   }
 
   return {
-    SETUPS, ROOMS, PLAIN, OMENS, SHARED, SITH_ONLY, KEEPERS, FIRST_TRIBUNAL,
+    SETUPS, ROOMS, PLAIN, OMENS, SHARED, SITH_ONLY, KEEPERS, FIRST_TRIBUNAL, BOTH,
     makeRng, shuffle, createGame, everyone, chamberOf, assignmentProblem, assign, hasSearch, playable, tally, isSabotage, mustBeTrue, isProof, act,
     pendingSearchers, searchOf, searchTargets, search, report, proceed, accuse, vote, viewFor,
   };

@@ -272,6 +272,7 @@ button.who:hover .face { transform: translateY(-4px) scale(1.07); }
 .record th, .record td { padding: .38rem .4rem; border-top: 1px solid var(--line); text-align: center; }
 .record thead th { border-top: 0; font-weight: 600; color: var(--soft); }
 .record th[scope=row] { text-align: left; font-weight: 500; }
+.record .gone { background: rgb(8 20 25 / .45); }
 /* Names stay put when a long game makes the table scroll sideways. */
 .record tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--panel); }
 .record .named { display: flex; align-items: center; gap: .6rem; }

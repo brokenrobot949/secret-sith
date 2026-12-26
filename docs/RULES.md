@@ -11,7 +11,7 @@ The Jedi are guarding their temple through a bad night, and at least one of them
 | **Jedi** | the Council convicts a Sith, or the Light track fills |
 | **Sith** | the Shadow track fills, or the Council convicts a loyal Jedi |
 
-**The Council gets one conviction.** It ends the game, right or wrong. Nobody is ever knocked out early.
+**The Council gets one conviction.** It ends the game, right or wrong. Nobody is ever knocked out early, unless you choose to [hunt both Sith](#hunting-both-sith).
 
 ## Setup
 
@@ -77,6 +77,17 @@ The temple has nine rooms. A game uses one for each chamber: three with 6 player
 | **Echo Chamber** | Nobody can lie about a Search here, not even a Sith. A Veil still looks like a Light. |
 
 For a plainer game, agree before you start to leave the **room powers** out. Then every room plays the same.
+
+## Hunting both Sith
+
+With 7 or 8 players you can agree on a longer game, where the Jedi must convict **both** Sith. Everything works as usual, except:
+
+- **The Shadow needs 7 steps** to fill instead of 6, plus one more if the Sunken Crypt is in play with room powers on.
+- **Convicting the first Sith does not end the game.** They show their role, leave the table and take no further part. Move the Shadow back 3 steps, or to nothing if it has not gone that far.
+- **Everyone else plays on** in the same two rooms: 4 + 3 with seven people left, and 3 + 3 with six. The next Warden is the next player still at the table, and a majority is more than half of the people who are left.
+- **Convicting the second Sith wins** for the Jedi. Filling the Light track still wins too.
+- **Convicting a loyal Jedi loses at once**, whether or not a Sith has been caught.
+- The two Sith win or lose together, even if one of them has left the table.
 
 ## Reading the signs
 
