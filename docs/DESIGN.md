@@ -37,7 +37,7 @@ Ward and Beacon are face down and turn up without a name. An earlier version pla
 
 ## Where the balance is now
 
-From `node tools/simulate.js 4000`, which plays 4,000 bot-only games per row:
+From `node tools/simulate.js 4000`, which plays 4,000 bot-only games per row with room powers off:
 
 | Players | Jedi win | Average vigils | Sith convicted | Light filled | Jedi framed | Shadow filled |
 |---|---|---|---|---|---|---|
@@ -66,7 +66,7 @@ Simple habits should not beat judgement, and leaving a card out should not help.
 
 ## Rooms and their powers
 
-Each game draws its rooms at random from nine, so the same table does not look the same twice. Room powers are a switch on the start screen. With them off, the rooms are only pictures and every number above applies.
+Each game draws its rooms at random from nine, so the same table does not look the same twice. Room powers are on unless you switch them off on the start screen. With them off, the rooms are only pictures. Every number above this section was measured that way.
 
 This is how often the Jedi win, from `node tools/simulate.js 12000 rooms`. Each room's row covers the games that drew it, whatever other rooms came with it. Those rows are good to about 2 points either way.
 

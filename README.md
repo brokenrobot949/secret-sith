@@ -14,7 +14,7 @@ Secret Sith is a hidden-traitor deduction game for 5 to 8 players. Play alone ag
 - Everyone secretly plays a card. **Light** keeps watch, **Search** looks at a chambermate's card, **Ward** holds back the Shadow, and **Beacon** lights a chamber alone.
 - A Sith can also play **Dark** to sabotage, a **Veil** that fools a searcher, or an **Eclipse** that does double damage and gives the game away.
 - The temple adds one random omen to every chamber, so a Dark card might be a traitor or just bad luck.
-- Each game picks its rooms at random from nine. Turn on **room powers** and every room bends one rule: the Long Archive lets you keep your Search, and in the Sunken Crypt every Dark counts double.
+- Each game picks its rooms at random from nine, and every room bends one rule. The Long Archive lets you keep your Search, and in the Sunken Crypt every Dark counts double. You can turn these **room powers** off for a plainer game.
 - Then the Council argues. It gets **one conviction**, and that ends the game, right or wrong.
 
 The [full rules](docs/RULES.md) include how to play at a table with pens and paper. The [design notes](docs/DESIGN.md) cover how the game was balanced and what still needs work.

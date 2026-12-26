@@ -46,7 +46,7 @@
   const MARKS = ['Unsure', 'Trust', 'Suspect'];
 
   // `me` is the seat whose games go into the records when several people share the device.
-  const setup = { mode: 'solo', count: 6, powers: 'off', you: '', me: 0, seats: CAST.map((_, i) => ({ name: '', human: i < 3 })) };
+  const setup = { mode: 'solo', count: 6, powers: 'on', you: '', me: 0, seats: CAST.map((_, i) => ({ name: '', human: i < 3 })) };
   let game = null;
   let ui = null;
 
@@ -385,7 +385,7 @@
       <form class="panel stack" data-form="start"><fieldset class="choice"><legend>How are you playing?</legend><div class="chips">${radio('mode', 'solo', 'Alone, with bots')}${radio('mode', 'pass', 'Together, passing one device')}</div></fieldset>
       <fieldset class="choice"><legend>Seats at the table</legend><div class="chips">${[5, 6, 7, 8].map((n) => radio('count', n, n)).join('')}</div></fieldset>
       <p class="soft">${engine.SETUPS[setup.count].sith === 1 ? 'One Sith hides at this table.' : 'Two Sith hide at this table, and they know each other.'}</p>
-      <fieldset class="choice"><legend>Room powers</legend><div class="chips">${radio('powers', 'off', 'Off')}${radio('powers', 'on', 'On')}</div></fieldset>
+      <fieldset class="choice"><legend>Room powers</legend><div class="chips">${radio('powers', 'on', 'On')}${radio('powers', 'off', 'Off')}</div></fieldset>
       <p class="soft">${setup.powers === 'on' ? 'Every room bends one rule, and says which. The temple picks new rooms each game.' : 'The temple picks new rooms each game, and they all play the same.'}</p>
       ${setup.mode === 'solo' ? `<div class="field"><label for="you">Your Jedi's name this game</label><div class="with-dice"><input type="text" id="you" name="you" maxlength="18" value="${esc(setup.you)}" placeholder="${CAST[0]}"><button class="plain dice" type="button" data-do="name" data-field="you">${DICE} Random name</button></div></div>` : `<div class="seatlist">${Array.from({ length: setup.count }, (_, i) => seat(i)).join('')}</div>${mine}`}
       <div class="row"><button class="go" type="submit">Take your seats</button><button class="plain" type="button" data-do="rules">How to play</button></div></form>${playerCard()}</div>`;
@@ -405,9 +405,9 @@
       <p>Search, Ward and Beacon are spent once you play them, and come back when you are Warden. Search is played in the open, so everyone knows who still holds one. A second Beacon in the same chamber adds nothing.</p>
       <h3>Cards only a Sith can play</h3><div class="cardlist">${['dark', ...engine.SITH_ONLY].map(entry).join('')}</div>
       <p>A Sith can play Dark every vigil, but gets one Veil and one Eclipse for the whole game.</p>
-      <h3>The rooms</h3><p>The temple has ${engine.ROOMS.length} rooms. Each game uses two or three of them, picked at random. If you turn on room powers when you start a game, each room also bends one rule:</p>
+      <h3>The rooms</h3><p>The temple has ${engine.ROOMS.length} rooms. Each game uses two or three of them, picked at random. Each room also bends one rule, unless you turn room powers off when you start a game:</p>
       <ul>${engine.ROOMS.map((r) => `<li><b>${r.name}.</b> ${r.rule}</li>`).join('')}</ul>
-      <h3>Reading the signs</h3><ul><li>One Dark card proves nothing. The omen alone does that a third of the time.</li><li>Two Dark cards in one chamber, or a single Eclipse, mean somebody there is a Sith.</li><li>If a searcher reports sabotage and the other person denies it, one of them is a Sith. Which one?</li><li>A clean search is a good sign, not proof. It could have been a Veil.</li></ul>`;
+      <h3>Reading the signs</h3><ul><li>One Dark card proves nothing. The omen alone does that a third of the time.</li><li>Two Dark cards in one chamber, or a single Eclipse, mean somebody there is a Sith. With room powers on, it takes three Dark cards in the Wind Gallery, and only one in the Still Pool if it was not the omen.</li><li>If a searcher reports sabotage and the other person denies it, one of them is a Sith. Which one?</li><li>A clean search is a good sign, not proof. It could have been a Veil.</li></ul>`;
     rules.showModal();
   }
 

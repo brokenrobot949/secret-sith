@@ -62,9 +62,7 @@ If nobody is convicted, the next player clockwise becomes Warden and a new vigil
 
 ## The rooms
 
-The temple has nine rooms. A game uses one for each chamber: three with 6 players, and two otherwise. Without room powers they all play the same.
-
-**Room powers** are optional. Agree on them before the game. With them on, each room bends one rule:
+The temple has nine rooms. A game uses one for each chamber: three with 6 players, and two otherwise. Each room bends one rule:
 
 | Room | Power |
 |---|---|
@@ -78,10 +76,12 @@ The temple has nine rooms. A game uses one for each chamber: three with 6 player
 | **Wind Gallery** | The temple deals two omens here. |
 | **Echo Chamber** | Nobody can lie about a Search here, not even a Sith. A Veil still looks like a Light. |
 
+For a plainer game, agree before you start to leave the **room powers** out. Then every room plays the same.
+
 ## Reading the signs
 
 - One Dark card proves nothing. The omen alone is Dark a third of the time.
-- Two Dark cards in one chamber, or a single Eclipse, mean at least one Sith was in it. With room powers on, it takes three Dark cards in the Wind Gallery, and only one in the Still Pool if it was not the omen.
+- Two Dark cards in one chamber, or a single Eclipse, mean at least one Sith was in it. The exceptions are the Wind Gallery, where it takes three Dark cards, and the Still Pool, where one is enough if it was not the omen.
 - If a searcher reports sabotage and the other person denies it, one of them is a Sith.
 - A clean search is a good sign, not proof. It could have been a Veil.
 - Wards and Beacons turn up without names on them. Ask who played them, and remember who claims to.
