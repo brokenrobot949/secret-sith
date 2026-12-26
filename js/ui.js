@@ -5,7 +5,7 @@
  */
 (function () {
   'use strict';
-  const { engine, bots, names: namer, profile, art, fx } = window.SecretSith;
+  const { engine, bots, names: namer, profile, art, fx, sound } = window.SecretSith;
   const $ = (sel, el) => (el || document).querySelector(sel);
   const app = $('#app');
   const bar = $('#bar');
@@ -21,6 +21,7 @@
   const SHIELD = '<svg class="shield" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c3 2.500 6 3.200 9 3.200 0 9-2.500 14-9 17-6.500-3-9-8-9-17 3 0 6-.700 9-3.200Z" fill="#8cc4f7"/></svg>';
   const NOBODY = '<span class="nobody"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23" fill="none" stroke="#7fa3aa" stroke-width="3" stroke-dasharray="6 5"/><path d="M17 26h18" stroke="#b4c9c8" stroke-width="4" stroke-linecap="round"/></svg></span>';
   const DICE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><g fill="currentColor"><circle cx="8" cy="8" r="1.8"/><circle cx="16" cy="8" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="8" cy="16" r="1.8"/><circle cx="16" cy="16" r="1.8"/></g></svg>';
+  const SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4.500v15L7 15H3Z" fill="currentColor"/><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path class="waves" d="M15.500 9a4.500 4.500 0 0 1 0 6M18.300 6.200a8.500 8.500 0 0 1 0 11.600"/><path class="cross" d="m16 9.500 5 5m0-5-5 5"/></g></svg>';
   const CARD_NAME = { light: 'Light', search: 'Search', ward: 'Ward', beacon: 'Beacon', dark: 'Dark', veil: 'Veil', eclipse: 'Eclipse' };
   const CARD_TEXT = {
     light: 'Keep watch. If no Dark turns up and two people here keep the Light, the chamber kindles.',
@@ -65,6 +66,18 @@
     if (ui.recorded || ui.me === null) return;
     ui.recorded = true;
     ui.gain = change((p) => profile.addGame(p, profile.summarise(game, ui.me, Date.now())));
+  }
+
+  // ---------- sound ----------
+  const SOUND_KEY = 'secret-sith.sound';
+  try { sound.turn(storage.getItem(SOUND_KEY) !== 'off'); } catch (e) { /* blocked: leave the sound on */ }
+  // Buttons that make a noise of their own. The whole room can hear these, so none of them may
+  // depend on a secret: every role, every card played and every search has to sound the same.
+  const PRESS = { seat: 'tap', unseat: 'tap', random: 'tap', name: 'tap', mark: 'tap', turn: 'flip', look: 'flip', play: 'card' };
+  // One sound for a whole vigil, when the chambers are not turned over card by card.
+  function soundVigil() {
+    const all = game.chambers.map((c) => c.result);
+    sound.play(all.some((r) => r.eclipse) ? 'eclipse' : all.some((r) => r.dark) ? 'dark' : all.some((r) => r.kindled) ? 'kindle' : 'flip');
   }
 
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -116,7 +129,7 @@
     if (bar.dataset.key !== key) {
       bar.dataset.key = key;
       bar.className = game ? 'sky' : 'sky home';
-      bar.innerHTML = `<div class="panorama">${art.scene(lanterns)}</div><div class="bar-in">${game ? `<h1>${art.wordmark()}</h1>` : ''}<span class="spacer"></span>${game ? '<button type="button" data-do="rules"><span class="long">How to play</span><span class="short">Rules</span></button><button type="button" data-do="records">Holocron</button><button type="button" data-do="quit">New game</button>' : ''}</div>`;
+      bar.innerHTML = `<div class="panorama">${art.scene(lanterns)}</div><div class="bar-in">${game ? `<h1>${art.wordmark()}</h1>` : ''}<span class="spacer"></span>${game ? '<button type="button" data-do="rules"><span class="long">How to play</span><span class="short">Rules</span></button><button type="button" data-do="records">Holocron</button><button type="button" data-do="quit">New game</button>' : ''}<button type="button" class="sound" data-do="sound" aria-pressed="${sound.isOn()}" aria-label="Sound" title="Sound">${SPEAKER}</button></div>`;
     }
     // At the end the sky tells you who won, whatever the tracks say.
     const ending = game && ui.step === 'over' ? game.winner : null;
@@ -440,8 +453,9 @@
     }
     if (step === 'reveal') {
       ui.revealed = calm.matches;
-      if (ui.revealed) ui.shown = { light: game.light, shadow: game.shadow };
+      if (ui.revealed) { ui.shown = { light: game.light, shadow: game.shadow }; soundVigil(); }
     }
+    if (step === 'over') sound.play(game.winner === 'jedi' ? 'dawn' : 'dusk');
     draw('1');
     window.scrollTo(0, 0);
     focusTop();
@@ -499,12 +513,14 @@
       for (let n = 0; n < cards.length; n++) {
         if (gone()) return;
         cards[n].classList.add('up');
+        sound.play('flip');
         await pause(360);
         if (gone()) return;
         // Score the cards turned so far. A Ward can push the Shadow back after a Dark has landed.
         const card = c.cards[n];
         const before = ui.shown.shadow;
         ui.shown.shadow = start + engine.tally(c.cards.slice(0, n + 1), game.config, c.power).shadowSteps;
+        if (card !== 'light') sound.play(card);
         if (card === 'eclipse') { blackout(cards[n]); await pause(700); if (gone()) return; }
         if (card !== 'light') fx.burst(cards[n], card);
         if (engine.isSabotage(card)) jolt();
@@ -517,6 +533,7 @@
       $('.verdict', sections[k]).classList.remove('waiting');
       if (c.result.kindled) {
         fx.burst(sections[k], c.result.beacon ? 'beacon' : 'light');
+        sound.play('kindle');
         ui.shown.light += 1;
         drawTracks();
       }
@@ -551,6 +568,7 @@
         tally[t] = (tally[t] || 0) + 1;
         $('.pile', seat(t)).insertAdjacentHTML('beforeend', face(v, 'small'));
         $('.count', seat(t)).textContent = tally[t];
+        sound.play(tally[t] === majority() ? 'gavel' : 'vote');
         if (tally[t] === majority()) { seat(t).classList.add('condemned'); jolt(); }
       }
       await pause(340);
@@ -564,7 +582,12 @@
 
   async function playVerdict() {
     const mine = run;
-    await pause(2600);
+    await pause(200);
+    for (let beat = 0; beat < 3; beat++) {
+      if (mine !== run) return;
+      sound.play('heart');
+      await pause(800);
+    }
     if (mine === run) turnTo('over');
   }
 
@@ -579,7 +602,7 @@
     }
     if (medals.length || after.rank > before.rank) {
       await pause(700);
-      if (mine === run) fx.burst($('.gain .rank'), 'light');
+      if (mine === run) { fx.burst($('.gain .rank'), 'light'); sound.play('medal'); }
     }
   }
 
@@ -590,9 +613,11 @@
     game = engine.createGame({ names, humans: isHuman, rng, config: { powers: setup.powers === 'on' } });
     ui = { me, recorded: false, gain: null, step: 'roles', queue: [], open: false, turned: false, revealed: true, shown: { light: 0, shadow: 0 }, draft: [], room: 0, talk: [], form: {}, marks: names.map(() => 0), minds: names.map(() => bots.createMind(names.length, rng)), rng };
     ui.queue = humans();
+    sound.play('card');
     turnTo();
   }
   function toAssign() {
+    sound.play('bell');
     banner(`Vigil ${game.vigil}`, isYou(game.warden) ? 'You are Warden' : `${name(game.warden)} is Warden`);
     if (game.players[game.warden].human) {
       ui.draft = game.config.sizes.map(() => []);
@@ -645,6 +670,13 @@
   }
 
   const DO = {
+    sound: () => {
+      sound.turn(!sound.isOn());
+      try { storage.setItem(SOUND_KEY, sound.isOn() ? 'on' : 'off'); } catch (e) { /* it still works until the page closes */ }
+      $('.sound').setAttribute('aria-pressed', sound.isOn());
+      sound.wake();
+      sound.play('kindle'); // so you can tell how loud it is
+    },
     rules: drawRules,
     records: () => { drawRecords(); records.showModal(); records.scrollTop = 0; },
     medal: (d) => {
@@ -670,7 +702,7 @@
     again: () => begin(game.players.map((p) => p.name), game.players.map((p) => p.human), ui.me),
     open: () => { ui.open = true; draw('1'); focusTop(); },
     turn: () => { ui.turned = true; draw('turn'); focusTop(); },
-    skip: () => ({ reveal: finishReveal, counting: afterCount, verdict: () => turnTo('over') })[ui.step](),
+    skip: () => ({ reveal: () => { soundVigil(); finishReveal(); }, counting: afterCount, verdict: () => turnTo('over') })[ui.step](),
     'role-ok': () => { ui.queue.shift(); if (ui.queue.length) turnTo(); else toAssign(); },
     seat: (d) => {
       const has = (k) => ui.draft[k].length < game.config.sizes[k];
@@ -723,8 +755,11 @@
   };
 
   document.addEventListener('click', (e) => {
+    sound.wake();
     const b = e.target.closest('[data-do]');
-    if (b && !b.disabled) DO[b.dataset.do](b.dataset);
+    if (!b || b.disabled) return;
+    if (PRESS[b.dataset.do]) sound.play(PRESS[b.dataset.do]);
+    DO[b.dataset.do](b.dataset);
   });
   [rules, records].forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
   document.addEventListener('change', (e) => {

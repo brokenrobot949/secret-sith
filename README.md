@@ -27,6 +27,10 @@ Your player name stays the same from game to game. Your Jedi's name can change e
 
 Records are kept in your browser and are never sent anywhere. They do not follow you to another device, and clearing the site's data erases them.
 
+## Sound
+
+The game has short sound effects and no music. The speaker button at the top turns them off, and your browser remembers the choice. When you pass one device around, every role, card and search sounds the same, so listening tells you nothing.
+
 ## Play it
 
 Go to **https://brokenrobot949.github.io/secret-sith/**, or download the project and open `index.html` to play offline.
@@ -46,6 +50,7 @@ The game is plain HTML, CSS and JavaScript with no dependencies. Node 22 or newe
 | `js/ui.js`, `css/style.css` | The browser table |
 | `js/art.js` | Every picture, drawn as SVG in code |
 | `js/fx.js` | Sparks and smoke |
+| `js/sound.js` | Every sound effect, built from tones and noise in code |
 | `icons/`, `manifest.webmanifest` | The picture phones use on the home screen. `icon.svg` is the original, and the PNG files are copies of it |
 | `tools/simulate.js` | Plays thousands of bot games to check balance. Add `rooms` to see what each room power does |
 

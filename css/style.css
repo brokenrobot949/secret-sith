@@ -56,6 +56,9 @@ main { flex: 1; width: 100%; max-width: 80rem; margin: 0 auto; padding: 1.25rem 
 .bar-in .wordmark { height: 1.9rem; width: auto; max-width: 100%; display: block; }
 .bar-in button { flex: none; }
 .bar-in .short { display: none; }
+.bar-in .sound { align-self: stretch; display: grid; place-items: center; padding-inline: .55rem; }
+.sound svg { width: 1.35em; height: 1.35em; display: block; }
+.sound[aria-pressed=true] .cross, .sound[aria-pressed=false] .waves { display: none; }
 .wordmark path { fill: none; stroke: var(--text); stroke-width: 7; stroke-linejoin: round; }
 .wordmark .dot { fill: var(--gold); }
 .wordmark .dot-moon { fill: var(--night); }
@@ -409,7 +412,7 @@ dialog li { margin-top: .3rem; }
   .sky:not(.home) { height: 11.5rem; }
   .sky:not(.home)::before { content: none; }
   .sky:not(.home) .panorama { top: 3rem; height: calc(100% - 3rem); }
-  .bar-in { padding: .55rem .8rem; align-items: center; gap: .45rem; }
+  .bar-in { padding: .55rem .8rem; align-items: center; gap: .3rem; }
   .bar-in .short { display: inline; }
   .bar-in .long { display: none; }
   .bar-in .wordmark { height: 1.45rem; }
@@ -417,7 +420,7 @@ dialog li { margin-top: .3rem; }
   .bench .who { width: 5rem; }
   /* The pips already show the count; keep the numbers for screen readers only. */
   .track > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .bar-in button { padding: .3rem .6rem; font-size: .88rem; }
+  .bar-in button { padding: .3rem .45rem; font-size: .88rem; }
   .hud-in { gap: .15rem 1rem; font-size: .9rem; padding: .4rem .8rem; }
   .steps i { width: 12px; height: 12px; }
   .hud .when { margin-left: 0; }
