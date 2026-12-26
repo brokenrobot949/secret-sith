@@ -2,6 +2,7 @@
 /*
  * Plays bot-only games and prints who wins and how.
  *   node tools/simulate.js [games per table size]
+ *   node tools/simulate.js [games per table size] rooms     what each room power does to the odds
  */
 'use strict';
 const os = require('os');
@@ -42,19 +43,26 @@ function playGame(n, seed, config, habits) {
   return s;
 }
 
-function batch(n, games, config, habits) {
-  const out = { jedi: 0, vigils: 0, convicted: 0, light: 0, wrongConviction: 0, shadow: 0, turns: { jedi: 0, sith: 0 }, plays: { jedi: {}, sith: {} }, stuck: 0, first: 0 };
-  for (let g = 0; g < games; g++) {
+function batch(n, games, config, habits, from) {
+  const out = { jedi: 0, vigils: 0, convicted: 0, light: 0, wrongConviction: 0, shadow: 0, turns: { jedi: 0, sith: 0 }, plays: { jedi: {}, sith: {} }, stuck: 0, first: 0, rooms: {} };
+  for (let g = from || 0; g < (from || 0) + games; g++) {
     const s = playGame(n, 1000003 * n + g, config, habits);
     if (s.winner === 'jedi') out.jedi++;
     out[s.reason]++;
     out.vigils += s.vigil;
     if (s.vigil === 1) out.first++;
+    s.rooms.forEach(({ id }) => {
+      const r = (out.rooms[id] = out.rooms[id] || { games: 0, won: 0, jedi: {}, sith: {} });
+      r.games++;
+      if (s.winner === 'jedi') r.won++;
+    });
     s.history.forEach((v, k) => v.chambers.forEach((c) => c.members.forEach((m) => {
       const side = s.players[m].isSith ? 'sith' : 'jedi';
       const card = s.secrets[k][m];
       out.turns[side]++;
       out.plays[side][card] = (out.plays[side][card] || 0) + 1;
+      const here = out.rooms[c.room][side];
+      here[card] = (here[card] || 0) + 1;
       if (side === 'jedi' && s.choices[k][m] < 2) out.stuck++; // nothing to play but Light
     })));
   }
@@ -65,9 +73,10 @@ const pct = (x, t) => ((100 * x) / t).toFixed(1).padStart(5) + '%';
 function row(label, r, games) {
   return `${label.padEnd(26)} ${pct(r.jedi, games)}  ${(r.vigils / games).toFixed(1).padStart(5)}  ${pct(r.convicted, games)}  ${pct(r.light, games)}  |  ${pct(r.wrongConviction, games)}  ${pct(r.shadow, games)}`;
 }
+const CARDS = ['light', 'search', 'ward', 'beacon', 'dark', 'veil', 'eclipse'];
 // How often each card is played, and how often a Jedi has nothing but Light in hand.
 function plays(label, r) {
-  const share = (side) => ['light', 'search', 'ward', 'beacon', 'dark', 'veil', 'eclipse'].filter((k) => r.plays[side][k])
+  const share = (side) => CARDS.filter((k) => r.plays[side][k])
     .map((k) => `${k} ${pct(r.plays[side][k], r.turns[side]).trim()}`).join(', ');
   return `${label}: no choice ${pct(r.stuck, r.turns.jedi).trim()}\n  Jedi: ${share('jedi')}\n  Sith: ${share('sith')}`;
 }
@@ -107,14 +116,51 @@ function runJobs(jobs) {
   });
 }
 
+// Adds together batches that were split up to share the work.
+function merge(parts) {
+  const add = (a, b) => Object.keys(b).forEach((k) => {
+    if (typeof b[k] === 'object') add((a[k] = a[k] || {}), b[k]);
+    else a[k] = (a[k] || 0) + b[k];
+  });
+  return parts.reduce((t, p) => { add(t, p); return t; }, {});
+}
+
+// Jedi win rate with powers off, with powers on, and in the games that drew each room.
+async function roomReport(games) {
+  const sizes = [5, 6, 7, 8];
+  const PARTS = 4;
+  const jobs = [false, true].flatMap((powers) => sizes.flatMap((n) => Array.from({ length: PARTS }, (_, p) => (
+    { n, games: Math.ceil(games / PARTS), from: p * Math.ceil(games / PARTS), config: { powers } }))));
+  const rs = await runJobs(jobs);
+  const [off, on] = [0, 1].map((k) => sizes.map((_, x) => merge(rs.slice((k * sizes.length + x) * PARTS, (k * sizes.length + x + 1) * PARTS))));
+  const total = Math.ceil(games / PARTS) * PARTS;
+  const line = (label, cells) => console.log(label.padEnd(18) + cells.join('  '));
+  console.log(`Jedi win rate, ${total} bot-only games per table size\n`);
+  line('', sizes.map((n) => `${n}p`.padStart(6)));
+  line('Powers off', off.map((r) => pct(r.jedi, total)));
+  line('Powers on', on.map((r) => pct(r.jedi, total)));
+  console.log('\nWith powers on, the games that drew');
+  engine.ROOMS.forEach(({ id, name }) => line(name, on.map((r) => pct(r.rooms[id].won, r.rooms[id].games))));
+  console.log('\nHow people play in each room, all table sizes together');
+  const all = merge(on);
+  engine.ROOMS.forEach(({ id, name }) => console.log(['jedi', 'sith'].map((side) => {
+    const here = all.rooms[id][side];
+    const turns = Object.values(here).reduce((a, b) => a + b, 0);
+    return `${(side === 'jedi' ? name : '').padEnd(15)} ${side}  ${CARDS.filter((k) => here[k]).map((k) => `${k} ${pct(here[k], turns).trim()}`).join(', ')}`;
+  }).join('\n')));
+}
+
 if (!isMainThread && workerData === 'simulate') {
   parentPort.on('message', ([i, j]) => {
     if (j.patience) Object.assign(bots.PATIENCE, j.patience);
     if (j.worth) Object.assign(bots.WORTH, j.worth);
     if (j.model) Object.assign(bots.MODEL, j.model);
+    if (j.powers) engine.ROOMS.forEach((r) => { if (j.powers[r.id]) r.power = j.powers[r.id]; });
     if (j.sithHabits) Object.assign(bots.HABITS, j.sithHabits);
-    parentPort.postMessage([i, batch(j.n, j.games, j.config, HABITS[j.habit])]);
+    parentPort.postMessage([i, batch(j.n, j.games, j.config, HABITS[j.habit], j.from)]);
   });
+} else if (require.main === module && process.argv[3] === 'rooms') {
+  roomReport(Number(process.argv[2]) || 8000);
 } else if (require.main === module) {
   const games = Number(process.argv[2]) || 2000;
   const jobs = [5, 6, 7, 8].map((n) => ({ label: `${n} players`, n, games }));
@@ -129,4 +175,4 @@ if (!isMainThread && workerData === 'simulate') {
     rs.slice(0, 4).forEach((r, i) => console.log(plays(jobs[i].label, r)));
   });
 }
-module.exports = { playGame, batch, row, runJobs, HEAD, HABITS };
+module.exports = { playGame, batch, merge, row, runJobs, HEAD, HABITS };

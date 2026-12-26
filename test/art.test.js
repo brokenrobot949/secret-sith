@@ -2,21 +2,21 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const art = require('../js/art.js');
-const { SETUPS, CHAMBER_NAMES, SHARED, SITH_ONLY } = require('../js/engine.js');
+const { SETUPS, ROOMS, SHARED, SITH_ONLY } = require('../js/engine.js');
 
 const pictures = () => [
   art.wordmark(), art.role(true), art.role(false),
   ...Object.values(SETUPS).map((s) => art.scene(s.lightGoal)),
-  ...CHAMBER_NAMES.map((_, k) => art.room(k)),
+  ...ROOMS.map((r) => art.room(r.id)),
   ...art.PEOPLE.map((_, i) => art.portrait(i)),
   ...Object.keys(art.CARDS).map((k) => art.card(k)),
   ...art.RANKS.map((_, k) => art.rank(k)),
   ...Object.keys(art.ICONS).flatMap((k) => ['iron', 'bronze', 'silver', 'gold'].map((m) => art.medal(k, m))),
 ];
 
-test('there is a face for every seat and a picture for every chamber', () => {
+test('there is a face for every seat and a picture for every room', () => {
   assert.equal(art.PEOPLE.length, Math.max(...Object.keys(SETUPS).map(Number)));
-  assert.equal(art.ROOMS.length, CHAMBER_NAMES.length);
+  assert.deepEqual(Object.keys(art.ROOMS), ROOMS.map((r) => r.id));
 });
 
 test('there is a picture for every card', () => {

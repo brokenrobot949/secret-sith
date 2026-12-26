@@ -31,10 +31,22 @@
     veil: 'Sabotage that looks like a Light to anyone who searches you.',
     eclipse: 'The Shadow moves two steps, but everyone will know a Sith was here.',
   };
+  // What a card says instead, in a room whose power changes it.
+  const ROOM_TEXT = {
+    stair: { light: 'Keep watch. If no Dark turns up, one Light is enough to kindle this chamber.' },
+    pool: {
+      dark: 'Sabotage. The Shadow moves one step, and everyone will see that it was not the omen.',
+      veil: 'Looks like a Light to a searcher, but everyone will see that the Dark was not the omen.',
+    },
+    archive: { search: "Look at one chambermate's card. Here, you keep the Search and can play it again." },
+    crypt: { dark: 'Sabotage. The Shadow moves two steps here, and the omen might take the blame.', veil: 'Moves the Shadow two steps here, and looks like a Light to anyone who searches you.' },
+    hall: { ward: 'Stop one step of Shadow in this chamber. Here, it counts as a Light too.' },
+    tower: { beacon: 'This chamber kindles, even if a Dark turns up.' },
+  };
   const MARKS = ['Unsure', 'Trust', 'Suspect'];
 
   // `me` is the seat whose games go into the records when several people share the device.
-  const setup = { mode: 'solo', count: 6, you: '', me: 0, seats: CAST.map((_, i) => ({ name: '', human: i < 3 })) };
+  const setup = { mode: 'solo', count: 6, powers: 'off', you: '', me: 0, seats: CAST.map((_, i) => ({ name: '', human: i < 3 })) };
   let game = null;
   let ui = null;
 
@@ -74,14 +86,15 @@
     return `<${tag} class="who" ${attrs ? `type="button" ${attrs}` : ''}>${face(i, '', badge)}<span class="name${isYou(i) ? ' you' : ''}">${name(i)}${isYou(i) ? ' (you)' : ''}</span></${tag}>`;
   }
   // A card that can turn over. `front` is the picture on its face.
-  const flip = (front, label, up, large, n) => `<span class="flip${up ? ' up' : ''}${large ? ' large' : ''}" style="--n:${n || 0}"><span class="turn"><span class="back">${art.card('back')}</span><span class="front">${front}</span></span><span class="sr">${up ? `${label} card` : 'Face-down card'}</span></span>`;
+  const flip = (front, label, up, large, n, omen) => `<span class="flip${up ? ' up' : ''}${large ? ' large' : ''}${omen ? ' omen' : ''}" style="--n:${n || 0}"><span class="turn"><span class="back">${art.card('back')}</span><span class="front">${front}</span></span><span class="sr">${up ? `${label} ${omen ? 'omen' : 'card'}` : omen ? 'Face-down omen' : 'Face-down card'}</span></span>`;
+  const roomHead = (r) => `${art.room(r.id)}<h3>${r.name}</h3>${r.rule ? `<p class="power">${r.rule}</p>` : ''}`;
 
   // cards: nothing yet (undefined), dealt face down ('closed') or all shown ('open').
   function rooms(cards) {
     return `<div class="rooms">${game.chambers.map((c, k) => {
       const open = cards === 'open';
-      const table = cards ? `<div class="cards">${[...c.cards, ...c.searches.map(() => 'search')].map((x, n) => flip(art.card(x), CARD_NAME[x], open || x === 'search', false, n)).join('')}</div><p class="verdict${open ? '' : ' waiting'}"${open ? '' : ' aria-hidden="true"'}>${verdictText(c)}</p>` : '';
-      return `<section class="room ${open ? roomState(c) : ''}">${art.room(k)}<h3>${c.name}</h3><div class="seats">${c.members.map((m) => person(m)).join('')}</div>${table}</section>`;
+      const table = cards ? `<div class="cards">${[...c.cards, ...c.searches.map(() => 'search')].map((x, n) => flip(art.card(x), CARD_NAME[x], open || x === 'search', false, n, c.power.shown && n === c.cards.length - 1)).join('')}</div><p class="verdict${open ? '' : ' waiting'}"${open ? '' : ' aria-hidden="true"'}>${verdictText(c)}</p>` : '';
+      return `<section class="room ${open ? roomState(c) : ''}">${roomHead(game.rooms[k])}<div class="seats">${c.members.map((m) => person(m)).join('')}</div>${table}</section>`;
     }).join('')}</div>`;
   }
   function roomState({ result: r }) {
@@ -89,10 +102,11 @@
     return r.stopped ? 'warded' : r.kindled ? 'kindled' : 'quiet';
   }
   function verdictText({ result: r }) {
-    if (r.shadowSteps) return `Shadow +${r.shadowSteps}${r.stopped ? `, Ward stopped ${r.stopped}` : ''}`;
-    if (r.stopped) return 'The Ward held';
-    // On a quiet night one of the Lights on the table is always the omen, not a person.
-    return r.kindled ? 'Kindled: Light +1' : `Quiet: ${r.light > 1 ? 'only one person' : 'nobody'} kept the Light`;
+    const lit = r.kindled ? 'Kindled: Light +1' : '';
+    // A Beacon in the Signal Tower can kindle a chamber that also went Dark.
+    if (r.shadowSteps) return [`Shadow +${r.shadowSteps}${r.stopped ? `, Ward stopped ${r.stopped}` : ''}`, lit].filter(Boolean).join('. ');
+    if (r.stopped) return ['The Ward held', lit].filter(Boolean).join('. ');
+    return lit || `Quiet: ${r.kept ? 'only one person' : 'nobody'} kept the Light`;
   }
 
   // ---------- the sky, and the two tracks ----------
@@ -140,20 +154,21 @@
       const card = game.secrets[k][i];
       const guilty = over && ['dark', 'veil', 'eclipse'].includes(card);
       const bad = c.dark + c.eclipse;
-      const pips = bad ? '<i class="pip total"></i>'.repeat(c.eclipse) + '<i class="pip"></i>'.repeat(c.dark) : `<i class="pip ${c.kindled ? 'lit' : 'none'}"></i>`;
-      const found = [c.eclipse && plural(c.eclipse, 'Eclipse'), c.dark && `${c.dark} Dark`, !bad && (c.kindled ? 'kindled' : 'quiet'), c.ward && plural(c.ward, 'Ward')].filter(Boolean).join(', ');
+      const omens = (c.omens || []).filter((x) => x === 'dark').length; // known to be the temple's, so nobody's fault
+      const pips = '<i class="pip total"></i>'.repeat(c.eclipse) + '<i class="pip"></i>'.repeat(c.dark - omens) + '<i class="pip omen"></i>'.repeat(omens) + (c.kindled ? '<i class="pip lit"></i>' : bad ? '' : '<i class="pip none"></i>');
+      const found = [c.eclipse && plural(c.eclipse, 'Eclipse'), c.dark > omens && `${c.dark - omens} Dark`, omens && 'a Dark omen', c.kindled ? 'kindled' : !bad && 'quiet', c.ward && plural(c.ward, 'Ward')].filter(Boolean).join(', ');
       const label = `${c.name}: ${found}${searched ? ', searched' : ''}${guilty ? `, played ${CARD_NAME[card]}` : ''}`;
       return `<td class="${guilty ? 'guilty' : ''}" title="${label}"><span class="pips" role="img" aria-label="${label}">${pips}${c.ward ? SHIELD : ''}${searched ? SMALL_GLASS : ''}</span></td>`;
     };
     const reports = history.flatMap((v) => v.chambers.flatMap((c) => c.searches.filter((q) => q.target !== null)
-      .map((q) => `<li>Vigil ${v.vigil}: ${name(q.by)} searched ${name(q.target)} and reported <b>${q.says}</b>.</li>`)));
+      .map((q) => `<li>Vigil ${v.vigil}: ${name(q.by)} searched ${name(q.target)} and reported <b>${q.says}</b>.${c.power.honest ? ` Nobody can lie in the ${c.name}.` : ''}</li>`)));
     const marks = solo() && !over;
     return `<aside class="panel stack record-panel" aria-labelledby="rec"><h2 id="rec">The record</h2>
       <p class="soft">Read across a row to see what turned up in that person's chamber each vigil.</p>
       <div class="scroll"><table class="record"><thead><tr><th scope="col" style="text-align:left">Player</th>${marks ? '<th scope="col">Your note</th>' : ''}${history.map((v) => `<th scope="col" title="Vigil ${v.vigil}">${v.vigil}</th>`).join('')}</tr></thead>
       <tbody>${engine.everyone(game).map((i) => `<tr><th scope="row"><span class="named">${face(i, 'small')}<span>${name(i)}${isYou(i) ? ' (you)' : ''}${over ? `<br><b class="${game.players[i].isSith ? 'sith-tag' : ''}">${game.players[i].isSith ? 'Sith' : 'Jedi'}</b>` : ''}</span></span></th>${
         marks ? `<td>${isYou(i) ? '' : `<button type="button" class="mark" data-do="mark" data-i="${i}" data-v="${ui.marks[i]}" aria-label="${markLabel(i)}">${MARKS[ui.marks[i]]}</button>`}</td>` : ''}${history.map((v, k) => cell(v, k, i)).join('')}</tr>`).join('')}</tbody></table></div>
-      <div class="key"><span><i class="pip"></i> Dark</span><span><i class="pip total"></i> Eclipse</span><span>${SHIELD} Ward</span><span><i class="pip lit"></i> kindled</span><span><i class="pip none"></i> quiet</span><span>${SMALL_GLASS} searched</span>${over ? '<span><i class="guilty" style="width:18px;height:18px"></i> really sabotaged</span>' : ''}</div>
+      <div class="key"><span><i class="pip"></i> Dark</span>${game.rooms.some((r) => r.power.shown) ? '<span><i class="pip omen"></i> Dark omen</span>' : ''}<span><i class="pip total"></i> Eclipse</span><span>${SHIELD} Ward</span><span><i class="pip lit"></i> kindled</span><span><i class="pip none"></i> quiet</span><span>${SMALL_GLASS} searched</span>${over ? '<span><i class="guilty" style="width:18px;height:18px"></i> really sabotaged</span>' : ''}</div>
       ${reports.length ? `<h3>Search reports</h3><ul class="reports">${reports.join('')}</ul>` : ''}</aside>`;
   }
   const markLabel = (i) => `Note on ${name(i)}: ${MARKS[ui.marks[i]]}. Click to change.`;
@@ -191,7 +206,7 @@
         <div class="row"><button class="go" type="button" data-do="assign-ok"${problem ? ' disabled' : ''}>Send them to their chambers</button><button class="plain" type="button" data-do="random">Seat at random</button>${problem && !bench.length ? `<p role="status">${problem}</p>` : ''}</div></div>
         <div class="rooms">${ui.draft.map((g, k) => {
           const size = game.config.sizes[k];
-          return `<section class="room${k === ui.room ? ' target' : ''}">${art.room(k)}<h3>${engine.CHAMBER_NAMES[k]}</h3><div class="seats">${g.map((m) => person(m, `data-do="unseat" data-i="${m}"`)).join('')}${
+          return `<section class="room${k === ui.room ? ' target' : ''}">${roomHead(game.rooms[k])}<div class="seats">${g.map((m) => person(m, `data-do="unseat" data-i="${m}"`)).join('')}${
             '<span class="who empty"><span class="face"></span><span class="name">Empty</span></span>'.repeat(size - g.length)}</div>${
             k !== ui.room && g.length < size ? `<button class="plain fill" type="button" data-do="room" data-i="${k}">Fill this chamber</button>` : ''}</section>`;
         }).join('')}</div>`);
@@ -206,12 +221,15 @@
       const mates = c.members.filter((m) => m !== i);
       const holders = mates.filter((m) => engine.hasSearch(game, m));
       const hand = engine.playable(game, i);
+      const { rule } = game.rooms.find((r) => r.id === c.room);
+      const special = (rule && ROOM_TEXT[c.room]) || {};
       const play = (kind) => {
         const off = !hand.includes(kind);
-        const text = !off ? CARD_TEXT[kind] : engine.SHARED.includes(kind) ? 'Spent. It comes back when you are Warden.' : 'Spent for the rest of the game.';
+        const refill = game.rooms.find((r) => r.power.refills.includes(kind));
+        const text = !off ? special[kind] || CARD_TEXT[kind] : engine.SHARED.includes(kind) ? `Spent. It comes back when you are Warden${refill ? `, or sent to the ${refill.name}` : ''}.` : 'Spent for the rest of the game.';
         return `<button class="play" type="button" data-do="play" data-card="${kind}"${off ? ' disabled' : ''}>${art.card(kind)}<span class="sr">${CARD_NAME[kind]}.</span><small>${text}</small></button>`;
       };
-      return wrap(`${solo() ? rooms() : ''}<div class="panel stack"><h2>${solo() ? '' : `${name(i)}: `}You are in the ${c.name} with ${list(mates.map(name))}</h2>
+      return wrap(`${solo() ? rooms() : ''}<div class="panel stack"><h2>${solo() ? '' : `${name(i)}: `}You are in the ${c.name} with ${list(mates.map(name))}</h2>${rule && !solo() ? `<p>${rule}</p>` : ''}
         <p class="soft">${solo() ? `${isYou(game.warden) ? 'You' : name(game.warden)} set this watch. ` : ''}${holders.length ? `${list(holders.map(name))} still ${holders.length === 1 ? 'holds' : 'hold'} a Search card.` : 'Nobody else in this chamber has a Search card left.'} Choose a card to play.</p>
         <div class="hand">${['light', ...engine.SHARED].map(play).join('')}</div>${isSith ? `<h3>Cards only a Sith holds</h3><div class="hand">${['dark', ...engine.SITH_ONLY].map(play).join('')}</div>` : ''}</div>`);
     },
@@ -226,13 +244,14 @@
       const me = game.players[i];
       const bad = c.result.dark + c.result.eclipse;
       const truth = engine.isSabotage(q.saw) ? 'sabotage' : 'clean';
+      const bound = engine.mustBeTrue(game, i);
       const veiled = q.saw === 'light' && !me.isSith ? " A Sith's Veil would look just like this." : '';
       return wrap(`<div class="curtain${truth === 'sabotage' ? ' sith' : ''}"><div class="role">${flip(art.card(q.saw), CARD_NAME[q.saw], true, true)}<div class="stack"><div class="row">${face(q.target, 'mid')}<h2>${q.saw === 'light' ? `${name(q.target)}'s card looks like a Light` : `${name(q.target)} played ${CARD_NAME[q.saw]}`}</h2></div>
-        <p class="lede">When this chamber is revealed the Council will see ${bad ? [c.result.eclipse && 'an Eclipse', c.result.dark && plural(c.result.dark, 'Dark card')].filter(Boolean).join(' and ') : 'no Dark at all'}, counting the temple's omen.${veiled} ${!me.isSith ? 'Jedi report the truth.' : bad ? 'What will you tell them you saw?' : 'Reporting sabotage now would give you away.'}</p>
-        <div class="row">${me.isSith ? '<button class="go" type="button" data-do="report" data-card="clean">Report clean</button><button class="go" type="button" data-do="report" data-card="sabotage">Report sabotage</button>' : `<button class="go" type="button" data-do="report" data-card="${truth}">Report ${truth}</button>`}</div></div></div></div>`);
+        <p class="lede">When this chamber is revealed the Council will see ${bad ? [c.result.eclipse && 'an Eclipse', c.result.dark && plural(c.result.dark, 'Dark card')].filter(Boolean).join(' and ') : 'no Dark at all'}, counting the temple's ${c.power.omens > 1 ? 'omens' : 'omen'}.${veiled} ${!me.isSith ? 'Jedi report the truth.' : bound ? 'Nobody can lie in this room, not even you.' : bad ? 'What will you tell them you saw?' : 'Reporting sabotage now would give you away.'}</p>
+        <div class="row">${!bound ? '<button class="go" type="button" data-do="report" data-card="clean">Report clean</button><button class="go" type="button" data-do="report" data-card="sabotage">Report sabotage</button>' : `<button class="go" type="button" data-do="report" data-card="${truth}">Report ${truth}</button>`}</div></div></div></div>`);
     },
     reveal() {
-      const rule = "Each chamber shows its watchers' cards shuffled with one omen dealt by the temple.";
+      const rule = `Each chamber shows its watchers' cards shuffled with one omen dealt by the temple${game.config.powers ? ', unless the room says otherwise' : ''}.`;
       if (!ui.revealed) {
         return wrap(`<div class="panel stack"><h2>The chambers open</h2><p class="lede soft">${rule}</p></div>${rooms('closed')}<div class="panel"><button class="plain" type="button" data-do="skip">Show everything</button></div>`);
       }
@@ -366,6 +385,8 @@
       <form class="panel stack" data-form="start"><fieldset class="choice"><legend>How are you playing?</legend><div class="chips">${radio('mode', 'solo', 'Alone, with bots')}${radio('mode', 'pass', 'Together, passing one device')}</div></fieldset>
       <fieldset class="choice"><legend>Seats at the table</legend><div class="chips">${[5, 6, 7, 8].map((n) => radio('count', n, n)).join('')}</div></fieldset>
       <p class="soft">${engine.SETUPS[setup.count].sith === 1 ? 'One Sith hides at this table.' : 'Two Sith hide at this table, and they know each other.'}</p>
+      <fieldset class="choice"><legend>Room powers</legend><div class="chips">${radio('powers', 'off', 'Off')}${radio('powers', 'on', 'On')}</div></fieldset>
+      <p class="soft">${setup.powers === 'on' ? 'Every room bends one rule, and says which. The temple picks new rooms each game.' : 'The temple picks new rooms each game, and they all play the same.'}</p>
       ${setup.mode === 'solo' ? `<div class="field"><label for="you">Your Jedi's name this game</label><div class="with-dice"><input type="text" id="you" name="you" maxlength="18" value="${esc(setup.you)}" placeholder="${CAST[0]}"><button class="plain dice" type="button" data-do="name" data-field="you">${DICE} Random name</button></div></div>` : `<div class="seatlist">${Array.from({ length: setup.count }, (_, i) => seat(i)).join('')}</div>${mine}`}
       <div class="row"><button class="go" type="submit">Take your seats</button><button class="plain" type="button" data-do="rules">How to play</button></div></form>${playerCard()}</div>`;
   }
@@ -384,6 +405,8 @@
       <p>Search, Ward and Beacon are spent once you play them, and come back when you are Warden. Search is played in the open, so everyone knows who still holds one. A second Beacon in the same chamber adds nothing.</p>
       <h3>Cards only a Sith can play</h3><div class="cardlist">${['dark', ...engine.SITH_ONLY].map(entry).join('')}</div>
       <p>A Sith can play Dark every vigil, but gets one Veil and one Eclipse for the whole game.</p>
+      <h3>The rooms</h3><p>The temple has ${engine.ROOMS.length} rooms. Each game uses two or three of them, picked at random. If you turn on room powers when you start a game, each room also bends one rule:</p>
+      <ul>${engine.ROOMS.map((r) => `<li><b>${r.name}.</b> ${r.rule}</li>`).join('')}</ul>
       <h3>Reading the signs</h3><ul><li>One Dark card proves nothing. The omen alone does that a third of the time.</li><li>Two Dark cards in one chamber, or a single Eclipse, mean somebody there is a Sith.</li><li>If a searcher reports sabotage and the other person denies it, one of them is a Sith. Which one?</li><li>A clean search is a good sign, not proof. It could have been a Veil.</li></ul>`;
     rules.showModal();
   }
@@ -481,7 +504,7 @@
         // Score the cards turned so far. A Ward can push the Shadow back after a Dark has landed.
         const card = c.cards[n];
         const before = ui.shown.shadow;
-        ui.shown.shadow = start + engine.tally(c.cards.slice(0, n + 1), game.config).shadowSteps;
+        ui.shown.shadow = start + engine.tally(c.cards.slice(0, n + 1), game.config, c.power).shadowSteps;
         if (card === 'eclipse') { blackout(cards[n]); await pause(700); if (gone()) return; }
         if (card !== 'light') fx.burst(cards[n], card);
         if (engine.isSabotage(card)) jolt();
@@ -564,7 +587,7 @@
   // `me` is the seat this game is recorded for, or null for nobody.
   function begin(names, isHuman, me) {
     const rng = engine.makeRng((Math.random() * 2 ** 32) >>> 0);
-    game = engine.createGame({ names, humans: isHuman, rng });
+    game = engine.createGame({ names, humans: isHuman, rng, config: { powers: setup.powers === 'on' } });
     ui = { me, recorded: false, gain: null, step: 'roles', queue: [], open: false, turned: false, revealed: true, shown: { light: 0, shadow: 0 }, draft: [], room: 0, talk: [], form: {}, marks: names.map(() => 0), minds: names.map(() => bots.createMind(names.length, rng)), rng };
     ui.queue = humans();
     turnTo();
@@ -710,7 +733,7 @@
     const { name: field, value } = e.target;
     if (f.dataset.form === 'vote') ui.form[field] = value;
     else if (field === 'player') rename(value);
-    else if (field === 'mode' || field === 'count') {
+    else if (['mode', 'count', 'powers'].includes(field)) {
       keepNames(f);
       setup[field] = field === 'count' ? Number(value) : value;
       draw();

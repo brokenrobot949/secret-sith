@@ -24,7 +24,7 @@ The Jedi are guarding their temple through a bad night, and at least one of them
 
 With 7 or 8 players the two Sith know each other, and convicting either one wins the game for the Jedi.
 
-Shuffle an omen deck of 8 Light and 4 Dark. Choose the first Warden at random.
+Shuffle an omen deck of 8 Light and 4 Dark. Choose the first Warden at random. Pick a room for each chamber at random from the list of [rooms](#the-rooms), and keep the same rooms all game.
 
 ## The cards
 
@@ -60,10 +60,28 @@ Only a Sith can play these:
 
 If nobody is convicted, the next player clockwise becomes Warden and a new vigil begins.
 
+## The rooms
+
+The temple has nine rooms. A game uses one for each chamber: three with 6 players, and two otherwise. Without room powers they all play the same.
+
+**Room powers** are optional. Agree on them before the game. With them on, each room bends one rule:
+
+| Room | Power |
+|---|---|
+| **Lantern Stair** | One Light is enough to kindle this room. |
+| **Still Pool** | The omen is set apart, so everyone can tell it from the cards people played. |
+| **Long Archive** | A Search played here is not spent. |
+| **Sunken Crypt** | Every Dark card here moves the Shadow two steps, including the omen. An Eclipse still moves it two. In a game with this room, the Shadow needs one more step to fill. |
+| **Shield Hall** | A Ward here also counts as a Light. |
+| **Signal Tower** | A Beacon kindles this room even if a Dark turns up. The Shadow still moves. |
+| **Moon Forge** | Everyone sent here takes back a spent Ward and Beacon before choosing a card. |
+| **Wind Gallery** | The temple deals two omens here. |
+| **Echo Chamber** | Nobody can lie about a Search here, not even a Sith. A Veil still looks like a Light. |
+
 ## Reading the signs
 
 - One Dark card proves nothing. The omen alone is Dark a third of the time.
-- Two Dark cards in one chamber, or a single Eclipse, mean at least one Sith was in it.
+- Two Dark cards in one chamber, or a single Eclipse, mean at least one Sith was in it. With room powers on, it takes three Dark cards in the Wind Gallery, and only one in the Still Pool if it was not the omen.
 - If a searcher reports sabotage and the other person denies it, one of them is a Sith.
 - A clean search is a good sign, not proof. It could have been a Veil.
 - Wards and Beacons turn up without names on them. Ask who played them, and remember who claims to.

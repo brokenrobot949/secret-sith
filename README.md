@@ -14,6 +14,7 @@ Secret Sith is a hidden-traitor deduction game for 5 to 8 players. Play alone ag
 - Everyone secretly plays a card. **Light** keeps watch, **Search** looks at a chambermate's card, **Ward** holds back the Shadow, and **Beacon** lights a chamber alone.
 - A Sith can also play **Dark** to sabotage, a **Veil** that fools a searcher, or an **Eclipse** that does double damage and gives the game away.
 - The temple adds one random omen to every chamber, so a Dark card might be a traitor or just bad luck.
+- Each game picks its rooms at random from nine. Turn on **room powers** and every room bends one rule: the Long Archive lets you keep your Search, and in the Sunken Crypt every Dark counts double.
 - Then the Council argues. It gets **one conviction**, and that ends the game, right or wrong.
 
 The [full rules](docs/RULES.md) include how to play at a table with pens and paper. The [design notes](docs/DESIGN.md) cover how the game was balanced and what still needs work.
@@ -46,13 +47,14 @@ The game is plain HTML, CSS and JavaScript with no dependencies. Node 22 or newe
 | `js/art.js` | Every picture, drawn as SVG in code |
 | `js/fx.js` | Sparks and smoke |
 | `icons/`, `manifest.webmanifest` | The picture phones use on the home screen. `icon.svg` is the original, and the PNG files are copies of it |
-| `tools/simulate.js` | Plays thousands of bot games to check balance |
+| `tools/simulate.js` | Plays thousands of bot games to check balance. Add `rooms` to see what each room power does |
 
 When you change a script or the stylesheet, raise the `?v=` numbers in `index.html` so returning players do not get a mix of old and new files.
 
 ```
 node --test
 node tools/simulate.js 2000
+node tools/simulate.js 8000 rooms
 ```
 
 ## Legal

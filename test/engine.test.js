@@ -123,6 +123,125 @@ test('a Veil and an Eclipse are gone for good, even for the Warden', () => {
   assert.throws(() => engine.act(s, 0, 'eclipse'), /spent/);
 });
 
+// ---------- the rooms ----------
+const TRIO = [[0, 1, 2], [3, 4]];
+const inRooms = (rooms, config) => game(Object.assign({ powers: true, rooms }, config));
+
+test('each game draws the right number of different rooms, and every room turns up', () => {
+  const seen = new Set();
+  for (let seed = 0; seed < 200; seed++) {
+    const n = 5 + (seed % 4);
+    const ids = engine.createGame({ names: names(n), seed }).rooms.map((r) => r.id);
+    assert.equal(ids.length, engine.SETUPS[n].sizes.length);
+    assert.equal(new Set(ids).size, ids.length, 'no room twice in one game');
+    ids.forEach((id) => seen.add(id));
+  }
+  assert.equal(seen.size, engine.ROOMS.length);
+});
+
+test('rooms do nothing special unless powers are on', () => {
+  engine.ROOMS.forEach(({ id }) => {
+    const [r] = game({ rooms: [id, 'stair'] }).rooms;
+    assert.deepEqual([r.rule, r.power], [null, engine.PLAIN]);
+    assert.notDeepEqual(inRooms([id, 'stair']).rooms[0].power, engine.PLAIN);
+  });
+  assert.equal(game({ rooms: ['crypt', 'stair'] }).config.shadowGoal, engine.SETUPS[5].shadowGoal);
+});
+
+test('Lantern Stair: one Light is enough', () => {
+  const s = inRooms(['echo', 'stair'], ALL_LIGHT);
+  watch(s, TRIO, { 0: 'ward', 1: 'ward', 3: 'ward' });
+  assert.deepEqual(s.history[0].chambers.map((c) => c.kindled), [false, true]);
+  const t = inRooms(['echo', 'stair'], ALL_LIGHT);
+  watch(t, TRIO, { 3: 'ward', 4: 'ward' });
+  assert.equal(t.history[0].chambers[1].kindled, false, 'the omen alone does not kindle it');
+});
+
+test('Still Pool: the omen is set apart, there and nowhere else', () => {
+  const s = inRooms(['pool', 'archive'], ALL_DARK);
+  watch(s, TRIO, {});
+  const [pool, archive] = s.history[0].chambers;
+  assert.deepEqual([pool.omens, archive.omens], [['dark'], undefined]);
+  assert.equal(s.chambers[0].cards.at(-1), 'dark');
+  assert.equal(engine.isProof(pool), false);
+  const t = inRooms(['pool', 'archive'], ALL_LIGHT);
+  watch(t, TRIO, { 0: 'dark' });
+  assert.equal(engine.isProof(t.history[0].chambers[0]), true, 'one Dark that was not the omen gives a Sith away');
+});
+
+test('Long Archive: a Search played there is kept, and one played elsewhere is spent', () => {
+  const s = inRooms(['archive', 'pool'], ALL_LIGHT);
+  watch(s, TRIO, { 1: 'search', 3: 'search' });
+  assert.deepEqual([1, 3].map((i) => engine.hasSearch(s, i)), [true, false]);
+});
+
+test('Sunken Crypt: Dark counts double, an Eclipse does not, and the Shadow needs one more step', () => {
+  const s = inRooms(['crypt', 'pool'], ALL_DARK);
+  assert.equal(s.config.shadowGoal, engine.SETUPS[5].shadowGoal + 1);
+  watch(s, TRIO, { 0: 'dark', 1: 'ward' });
+  assert.deepEqual(s.history[0].chambers.map((c) => c.shadowSteps), [3, 1]);
+  const t = inRooms(['crypt', 'pool'], ALL_LIGHT);
+  watch(t, TRIO, { 0: 'eclipse' });
+  assert.equal(t.shadow, 2);
+});
+
+test('Shield Hall: a Ward counts as a Light too', () => {
+  const s = inRooms(['pool', 'hall'], ALL_LIGHT);
+  watch(s, TRIO, { 3: 'ward' });
+  assert.equal(s.history[0].chambers[1].kindled, true);
+});
+
+test('Signal Tower: a Beacon kindles it through a Dark, and the Shadow still moves', () => {
+  const s = inRooms(['tower', 'pool'], ALL_DARK);
+  watch(s, TRIO, { 1: 'beacon', 3: 'beacon' });
+  assert.deepEqual(s.history[0].chambers.map((c) => [c.kindled, c.shadowSteps]), [[true, 1], [false, 1]]);
+});
+
+test('Moon Forge: gives back a spent Ward and Beacon, but not a Search or a Sith card', () => {
+  const s = inRooms(['pool', 'forge'], Object.assign({ lightGoal: 99, shadowGoal: 99 }, ALL_LIGHT));
+  s.warden = 1;
+  watch(s, TRIO, { 0: 'eclipse', 3: 'ward', 4: 'search' });
+  engine.search(s, 4, 3);
+  engine.report(s, 4, 'clean');
+  engine.proceed(s);
+  engine.assign(s, [[1, 2, 4], [0, 3]]);
+  assert.deepEqual(engine.playable(s, 3), ['light', 'search', 'ward', 'beacon']);
+  assert.equal(engine.hasSearch(s, 4), false);
+  assert.equal(engine.playable(s, 0).includes('eclipse'), false);
+});
+
+test('Wind Gallery: two omens, and neither counts as a person', () => {
+  const s = inRooms(['gallery', 'pool'], ALL_LIGHT);
+  watch(s, TRIO, { 0: 'ward', 1: 'ward' });
+  assert.equal(s.chambers[0].cards.length, 5);
+  assert.equal(s.history[0].chambers[0].kindled, false);
+  const t = inRooms(['gallery', 'pool'], ALL_DARK);
+  watch(t, TRIO, {});
+  assert.equal(t.history[0].chambers[0].shadowSteps, 2);
+  assert.equal(engine.isProof(t.history[0].chambers[0]), false, 'two Dark cards could both be omens');
+});
+
+test('Echo Chamber: a Sith has to tell the truth about a Search', () => {
+  const s = inRooms(['echo', 'pool'], ALL_LIGHT);
+  watch(s, TRIO, { 0: 'search' });
+  engine.search(s, 0, 1);
+  assert.throws(() => engine.report(s, 0, 'sabotage'), /Nobody can lie/);
+  engine.report(s, 0, 'clean');
+  assert.equal(s.phase, 'reveal');
+});
+
+test('bots read a Dark in the light of the room it turned up in', () => {
+  const read = (rooms, config, cards) => {
+    const s = inRooms(rooms, Object.assign({ lightGoal: 99, shadowGoal: 99 }, config));
+    watch(s, TRIO, cards);
+    return bots.suspicion(engine.viewFor(s, 4), null, true);
+  };
+  const upstairs = (sus) => sus[0] + sus[1] + sus[2];
+  assert.ok(upstairs(read(['pool', 'stair'], ALL_LIGHT, { 0: 'dark' })) > 0.999, 'not the omen, so a person');
+  assert.ok(Math.abs(upstairs(read(['pool', 'stair'], ALL_DARK, {})) - 0.6) < 1e-9, 'the omen, so all five are as likely as before');
+  assert.ok(upstairs(read(['gallery', 'stair'], ALL_DARK, {})) < 0.9, 'two omens can explain two Dark cards');
+});
+
 test('two people who search each other learn nothing and the vigil carries on', () => {
   const s = game(ALL_LIGHT);
   watch(s, [[0, 1, 2], [3, 4]], { 3: 'search', 4: 'search' });

@@ -157,6 +157,9 @@ button.who:hover .face { transform: translateY(-4px) scale(1.07); }
 .rooms { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); }
 .room { position: relative; isolation: isolate; overflow: hidden; border-radius: 14px; border: 2px solid var(--line); padding: 0 .7rem 1rem; display: grid; gap: .8rem; align-content: start; justify-items: center; min-height: 15rem; transition: border-color .5s, box-shadow .6s, transform .4s; }
 .room h3 { font-size: 1.12rem; width: calc(100% + 1.4rem); text-align: center; padding: .55rem .5rem .6rem; background: linear-gradient(rgb(8 20 25 / .92), rgb(8 20 25 / .62)); }
+/* What this room's power does, joined onto its name. */
+.room .power { width: calc(100% + 1.4rem); margin-top: -.8rem; padding: .1rem .9rem .6rem; text-align: center; text-wrap: balance; font-size: .92rem; line-height: 1.3; color: var(--gold-pale); background: rgb(8 20 25 / .82); }
+.room h3:has(+ .power) { background: rgb(8 20 25 / .82); padding-bottom: .25rem; }
 .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
 .room .shell { fill: #4c6d73; transition: fill .8s; }
 .room .chain { stroke: #0a1a20; stroke-width: 2; }
@@ -194,6 +197,8 @@ button.who:hover .face { transform: translateY(-4px) scale(1.07); }
 /* The shadow belongs here: on .turn it would flatten the 3D flip. */
 .flip { position: relative; display: block; width: 54px; perspective: 500px; filter: drop-shadow(0 4px 6px #0009); }
 .flip.large { width: clamp(130px, 30vw, 190px); perspective: 1200px; }
+.flip.omen { margin: 0 0 1.35rem .5rem; }
+.flip.omen::after { content: "Omen"; position: absolute; top: calc(100% + .2rem); left: 50%; transform: translateX(-50%); font: 700 .82rem/1.2 var(--head); background: rgb(8 20 25 / .86); border-radius: 4px; padding: 0 .35rem .1rem; }
 .flip .turn { display: block; position: relative; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.4, .1, .2, 1); }
 .flip .back, .flip .front { display: block; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .flip .front { position: absolute; inset: 0; transform: rotateY(180deg); }
@@ -269,6 +274,7 @@ button.who:hover .face { transform: translateY(-4px) scale(1.07); }
 .record .named { display: flex; align-items: center; gap: .6rem; }
 .pips { display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center; justify-content: center; min-width: 26px; max-width: 38px; min-height: 22px; }
 .pip { width: 13px; height: 13px; border-radius: 50%; background: #0b0409; border: 2.5px solid #ff7fb2; }
+.pip.omen { background: none; border: 2.5px dotted #ff7fb2; }
 .pip.lit { background: var(--gold); border-color: #ffe3a0; }
 .pip.none { background: none; border: 1.5px solid #86a5ab; }
 .pip.total { width: 17px; height: 17px; border-color: #fff; box-shadow: 0 0 0 2.5px #ff4f9b; margin: 0 2px; }

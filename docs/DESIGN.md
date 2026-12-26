@@ -41,10 +41,10 @@ From `node tools/simulate.js 4000`, which plays 4,000 bot-only games per row:
 
 | Players | Jedi win | Average vigils | Sith convicted | Light filled | Jedi framed | Shadow filled |
 |---|---|---|---|---|---|---|
-| 5 | 66.7% | 4.9 | 48.5% | 18.2% | 11.4% | 21.9% |
-| 6 | 63.8% | 3.0 | 17.7% | 46.0% | 9.7% | 26.6% |
-| 7 | 65.1% | 4.2 | 57.8% | 7.3% | 20.1% | 14.8% |
-| 8 | 65.0% | 4.3 | 55.6% | 9.3% | 17.8% | 17.2% |
+| 5 | 68.3% | 5.0 | 50.9% | 17.4% | 11.0% | 20.7% |
+| 6 | 62.8% | 3.0 | 16.9% | 45.9% | 9.5% | 27.7% |
+| 7 | 62.6% | 4.2 | 55.5% | 7.1% | 21.9% | 15.4% |
+| 8 | 64.3% | 4.3 | 55.9% | 8.5% | 18.6% | 17.0% |
 
 The Jedi are favoured on purpose. The bots weigh evidence more consistently than people do, so I expect human Jedi to win less often than this. That is a guess until more people have played it.
 
@@ -52,23 +52,55 @@ Simple habits should not beat judgement, and leaving a card out should not help.
 
 | Habit | 6 players | 8 players |
 |---|---|---|
-| Normal play | 63.8% | 65.0% |
-| Sith always sabotage | 85.5% | 99.0% |
-| Sith never sabotage | 84.7% | 98.5% |
-| Sith never play Veil | 65.0% | 70.5% |
-| Sith never play Eclipse | 69.1% | 69.4% |
-| Sith play Eclipse at once | 68.7% | 87.5% |
-| Jedi only play Light | 49.3% | 20.6% |
-| Jedi never play Search | 63.3% | 32.8% |
-| Jedi never play Ward | 52.2% | 52.5% |
-| Jedi never play Beacon | 51.5% | 62.6% |
-| Jedi play Beacon whenever they can | 59.1% | 60.5% |
+| Normal play | 62.8% | 64.3% |
+| Sith always sabotage | 84.5% | 99.1% |
+| Sith never sabotage | 84.8% | 98.5% |
+| Sith never play Veil | 63.0% | 68.9% |
+| Sith never play Eclipse | 68.2% | 68.8% |
+| Sith play Eclipse at once | 69.6% | 87.1% |
+| Jedi only play Light | 48.8% | 22.5% |
+| Jedi never play Search | 63.1% | 32.4% |
+| Jedi never play Ward | 53.9% | 52.4% |
+| Jedi never play Beacon | 51.8% | 62.1% |
+| Jedi play Beacon whenever they can | 57.6% | 62.0% |
+
+## Rooms and their powers
+
+Each game draws its rooms at random from nine, so the same table does not look the same twice. Room powers are a switch on the start screen. With them off, the rooms are only pictures and every number above applies.
+
+This is how often the Jedi win, from `node tools/simulate.js 12000 rooms`. Each room's row covers the games that drew it, whatever other rooms came with it. Those rows are good to about 2 points either way.
+
+| | Power | 5 players | 6 players | 7 players | 8 players |
+|---|---|---|---|---|---|
+| **Powers off** | | 68.1% | 62.9% | 64.0% | 65.0% |
+| **Powers on, all games** | | 66.2% | 63.8% | 67.7% | 68.5% |
+| Lantern Stair | one Light kindles it | 71.6% | 66.1% | 68.8% | 69.1% |
+| Still Pool | the omen is set apart | 64.1% | 60.8% | 65.8% | 66.0% |
+| Long Archive | Search is not spent | 67.4% | 63.3% | 73.6% | 73.5% |
+| Sunken Crypt | Dark counts double, Shadow track +1 | 52.0% | 58.0% | 56.0% | 55.9% |
+| Shield Hall | a Ward is also a Light | 71.5% | 70.9% | 70.7% | 69.6% |
+| Signal Tower | a Beacon works through a Dark | 68.8% | 69.2% | 72.1% | 77.4% |
+| Moon Forge | gives back Ward and Beacon | 74.4% | 65.0% | 74.2% | 76.9% |
+| Wind Gallery | two omens | 61.4% | 57.2% | 63.9% | 65.1% |
+| Echo Chamber | no lying about a Search | 64.4% | 64.0% | 64.3% | 63.9% |
+
+What the simulator changed:
+
+- **The Sunken Crypt needed a longer Shadow track.** Counting Dark double and nothing else, the Jedi won only 45 to 51% of the games that drew it, which is 13 to 23 points below a game without powers. Asking for one more step of Shadow brings that gap down to 5 to 16.
+- **The double has to cover the omen too.** If only played Dark cards counted double, the track would show which Dark came from a person, and there would be nothing left to argue about.
+- **The Moon Forge gives back Ward and Beacon, but not Search.** With Search included, the Jedi won about 79% of the games that drew it with 7 or 8 players.
+- **The Long Archive keeps your Search, and does not give you a second look.** With 6 players every chamber is a pair, so a second look would have nobody left to look at.
+
+The bots know every power. They sabotage less where the omen is set apart and more where Dark counts double, and a loyal Warden steers a suspect towards the rooms where sabotage shows. How strongly is a guess, set in `HABITS` and `SEATING` in [`js/bots.js`](../js/bots.js).
+
+To add a room, give it an entry in `ROOMS` in [`js/engine.js`](../js/engine.js) and a picture with the same id in [`js/art.js`](../js/art.js).
 
 ## Known weak spots
 
 - **Very little human play-testing.** Almost every number here comes from bots.
 - **At 6 players, Search is not pulling its weight.** Jedi bots that never search do about as well as ones that do.
 - **At 7 and 8 players, the Light track rarely decides a game.** It still matters as a threat, because Sith who never sabotage lose to it.
+- **Room powers favour the Jedi a little with 7 and 8 players**, and have only been played by bots.
 - **The table version is untested.** It uses paper slips and leaves out the Veil.
 
 The numbers to adjust are at the top of [`js/engine.js`](../js/engine.js). Change them, then run the simulator again. If people start playing cards at different rates, update `MODEL` in [`js/bots.js`](../js/bots.js) too, because the bots use it to weigh evidence.

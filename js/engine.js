@@ -23,7 +23,20 @@
   const SITH_ONLY = ['veil', 'eclipse']; // these never come back
   const KEEPERS = 2; // how many people must keep the Light for a chamber to kindle without a Beacon
   const FIRST_TRIBUNAL = 2; // nobody knows anything on the first night
-  const CHAMBER_NAMES = ['Lantern Stair', 'Still Pool', 'Long Archive'];
+  // The temple's rooms. Each game draws as many as it needs and keeps them to the end.
+  // `power` is how a room bends the rules when room powers are on, and `rule` says it in words.
+  const PLAIN = { omens: 1, shown: false, darkSteps: 1, wardKeeps: false, beaconHolds: false, keeps: [], refills: [], honest: false, shadowGoal: 0 };
+  const ROOMS = [
+    { id: 'stair', name: 'Lantern Stair', rule: 'One Light is enough to kindle this room.', power: { keepers: 1 } },
+    { id: 'pool', name: 'Still Pool', rule: 'The omen is set apart, so everyone can tell it from the cards people played.', power: { shown: true } },
+    { id: 'archive', name: 'Long Archive', rule: 'A Search played here is not spent.', power: { keeps: ['search'] } },
+    { id: 'crypt', name: 'Sunken Crypt', rule: 'Every Dark card here moves the Shadow two steps. The Shadow track is one step longer.', power: { darkSteps: 2, shadowGoal: 1 } },
+    { id: 'hall', name: 'Shield Hall', rule: 'A Ward here also counts as a Light.', power: { wardKeeps: true } },
+    { id: 'tower', name: 'Signal Tower', rule: 'A Beacon kindles this room even if a Dark turns up.', power: { beaconHolds: true } },
+    { id: 'forge', name: 'Moon Forge', rule: 'Everyone sent here takes back a spent Ward and Beacon.', power: { refills: ['ward', 'beacon'] } },
+    { id: 'gallery', name: 'Wind Gallery', rule: 'The temple deals two omens here.', power: { omens: 2 } },
+    { id: 'echo', name: 'Echo Chamber', rule: 'Nobody can lie about a Search here, not even a Sith.', power: { honest: true } },
+  ];
 
   function makeRng(seed) {
     let a = seed >>> 0;
@@ -48,11 +61,16 @@
     const n = opts.names.length;
     if (!SETUPS[n]) throw new Error('Secret Sith needs 5 to 8 players.');
     const rng = opts.rng || makeRng(opts.seed === undefined ? Date.now() : opts.seed);
-    const config = Object.assign({ omens: OMENS, firstTribunal: FIRST_TRIBUNAL, keepers: KEEPERS }, SETUPS[n], opts.config || {});
+    const config = Object.assign({ omens: OMENS, firstTribunal: FIRST_TRIBUNAL, keepers: KEEPERS, powers: false }, SETUPS[n], opts.config || {});
+    // config.rooms can name the rooms to use. Otherwise the temple picks.
+    const drawn = config.rooms ? config.rooms.map((id) => ROOMS.find((r) => r.id === id)) : shuffle(ROOMS, rng).slice(0, config.sizes.length);
+    // A room that makes the Shadow move faster can also ask for more of it.
+    if (config.powers) config.shadowGoal += drawn.reduce((t, r) => t + (r.power.shadowGoal || 0), 0);
     const order = shuffle(opts.names.map((_, i) => i), rng);
     const sith = opts.sith || order.slice(0, config.sith);
     const state = {
       config, rng,
+      rooms: drawn.map(({ id, name, rule, power }) => ({ id, name, rule: config.powers ? rule : null, power: Object.assign({}, PLAIN, config.powers ? power : {}) })),
       players: opts.names.map((name, i) => ({
         name, human: !!(opts.humans && opts.humans[i]), isSith: sith.includes(i),
         once: sith.includes(i) ? [...SHARED, ...SITH_ONLY] : SHARED.slice(),
@@ -104,10 +122,11 @@
     expect(s, 'assign');
     const problem = assignmentProblem(s, groups);
     if (problem) throw new Error(problem);
-    const w = s.players[s.warden];
-    w.once = [...SHARED, ...w.once.filter((k) => !SHARED.includes(k))]; // the Warden takes spent cards back
+    const takeBack = (i, cards) => { const p = s.players[i]; p.once = [...SHARED, ...SITH_ONLY].filter((k) => p.once.includes(k) || cards.includes(k)); };
+    takeBack(s.warden, SHARED);
+    groups.forEach((g, i) => g.forEach((m) => takeBack(m, s.rooms[i].power.refills)));
     s.chambers = groups.map((g, i) => ({
-      name: CHAMBER_NAMES[i], members: g.slice(), ready: g.filter((m) => hasSearch(s, m)), plays: {}, searches: [], cards: null, result: null,
+      room: s.rooms[i].id, name: s.rooms[i].name, power: s.rooms[i].power, members: g.slice(), ready: g.filter((m) => hasSearch(s, m)), plays: {}, searches: [], cards: null, result: null,
     }));
     s.phase = 'act';
   }
@@ -123,26 +142,30 @@
     if (everyone(s).every((p) => chamberOf(s, p).plays[p])) drawOmens(s);
   }
 
-  // What a set of face-up cards does to the two tracks. One of them is always the temple's omen.
-  function tally(cards, config) {
+  // What a set of face-up cards does to the two tracks. The temple's omens are always among them.
+  function tally(cards, config, power) {
     const count = (k) => cards.filter((x) => x === k).length;
     const out = { light: count('light'), ward: count('ward'), beacon: count('beacon'), dark: count('dark'), eclipse: count('eclipse') };
-    const steps = out.dark + 2 * out.eclipse;
+    const steps = power.darkSteps * out.dark + 2 * out.eclipse;
     out.stopped = Math.min(steps, out.ward);
     out.shadowSteps = steps - out.stopped;
-    // A Beacon needs no help. Otherwise count the Lights: more than KEEPERS, because the omen is one too.
-    out.kindled = !steps && (out.beacon > 0 || out.light > config.keepers);
+    // A Beacon needs no help. Otherwise count the Lights, less the omens, which are all Light on a calm night.
+    out.kept = out.light - power.omens + (power.wardKeeps ? out.ward : 0);
+    out.kindled = steps ? power.beaconHolds && out.beacon > 0 : out.beacon > 0 || out.kept >= (power.keepers || config.keepers);
     return out;
   }
 
   function drawOmens(s) {
     const deck = shuffle([...Array(s.config.omens.light).fill('light'), ...Array(s.config.omens.dark).fill('dark')], s.rng);
     s.chambers.forEach((c) => {
-      c.members.forEach((m) => { s.players[m].once = s.players[m].once.filter((k) => k !== c.plays[m]); });
+      c.members.forEach((m) => { s.players[m].once = s.players[m].once.filter((k) => k !== c.plays[m] || c.power.keeps.includes(k)); });
       const hidden = c.members.map((m) => c.plays[m]).filter((k) => k !== 'search');
       // A Veil is an ordinary Dark card by the time anyone turns it over. It only fools a searcher.
-      c.cards = shuffle([...hidden.map((k) => (k === 'veil' ? 'dark' : k)), deck.pop()], s.rng);
-      c.result = tally(c.cards, s.config);
+      const played = hidden.map((k) => (k === 'veil' ? 'dark' : k));
+      const omens = deck.splice(-c.power.omens);
+      if (c.power.shown) c.omens = omens; // public here, and a secret everywhere else
+      c.cards = c.power.shown ? [...shuffle(played, s.rng), ...omens] : shuffle([...played, ...omens], s.rng);
+      c.result = tally(c.cards, s.config, c.power);
       c.searches = c.members.filter((m) => c.plays[m] === 'search').map((by) => ({ by, target: null, saw: null, says: null, done: false }));
     });
     // A searcher whose chambermates all searched as well has nobody to look at.
@@ -171,13 +194,16 @@
   }
 
   const isSabotage = (card) => card === 'dark' || card === 'eclipse';
+  const mustBeTrue = (s, i) => !s.players[i].isSith || chamberOf(s, i).power.honest;
+  // Do the cards on the table prove that somebody in this chamber is a Sith?
+  const isProof = (c) => c.eclipse > 0 || c.dark > (c.power.shown ? c.omens.filter((k) => k === 'dark').length : c.power.omens);
 
   function report(s, i, says) {
     expect(s, 'search');
     const q = searchOf(s, i);
     if (!q || q.target === null || q.done) throw new Error('Search first, then report.');
     if (!['clean', 'sabotage'].includes(says)) throw new Error('Report clean or sabotage.');
-    if (!s.players[i].isSith && says !== (isSabotage(q.saw) ? 'sabotage' : 'clean')) throw new Error('A Jedi must report the truth.');
+    if (mustBeTrue(s, i) && says !== (isSabotage(q.saw) ? 'sabotage' : 'clean')) throw new Error(s.players[i].isSith ? 'Nobody can lie in this room.' : 'A Jedi must report the truth.');
     q.says = says;
     q.done = true;
     if (!pendingSearchers(s).length) resolve(s);
@@ -192,7 +218,7 @@
       vigil: s.vigil,
       warden: s.warden,
       chambers: s.chambers.map((c) => Object.assign({
-        name: c.name, members: c.members.slice(), ready: c.ready.slice(),
+        room: c.room, name: c.name, power: c.power, omens: c.omens, members: c.members.slice(), ready: c.ready.slice(),
         searches: c.searches.map((q) => ({ by: q.by, target: q.target, says: q.says })),
       }, c.result)),
       vote: null,
@@ -264,10 +290,11 @@
       hand: playable(s, i),
       players: s.players.map((p, k) => ({ name: p.name, hasSearch: hasSearch(s, k) })), // Search is played in public
       vigil: s.vigil, warden: s.warden, light: s.light, shadow: s.shadow, phase: s.phase,
+      rooms: s.rooms,
       accusations: Object.assign({}, s.accusations),
       history: s.history,
       chamber: c && {
-        name: c.name, members: c.members.slice(),
+        name: c.name, power: c.power, members: c.members.slice(),
         // Search cards are turned face up before anyone looks, so they are public by then.
         targets: s.phase === 'search' ? searchTargets(s, i) : null,
         saw: mine ? mine.saw : null,
@@ -278,8 +305,8 @@
   }
 
   return {
-    SETUPS, CHAMBER_NAMES, OMENS, SHARED, SITH_ONLY, KEEPERS, FIRST_TRIBUNAL,
-    makeRng, shuffle, createGame, everyone, chamberOf, assignmentProblem, assign, hasSearch, playable, tally, isSabotage, act,
+    SETUPS, ROOMS, PLAIN, OMENS, SHARED, SITH_ONLY, KEEPERS, FIRST_TRIBUNAL,
+    makeRng, shuffle, createGame, everyone, chamberOf, assignmentProblem, assign, hasSearch, playable, tally, isSabotage, mustBeTrue, isProof, act,
     pendingSearchers, searchOf, searchTargets, search, report, proceed, accuse, vote, viewFor,
   };
 });

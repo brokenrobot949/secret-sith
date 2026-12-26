@@ -93,21 +93,24 @@
   // ---------- the chambers ----------
   const hang = (x, y, s) => `<path class="chain" d="M${x} 0V${y}"/><circle class="glow" cx="${x}" cy="${y + 12 * s}" r="${44 * s}" fill="url(#a-glow)"/><path class="shell" d="M${f1(x - 7 * s)} ${y}h${14 * s}l${3 * s} ${f1(16 * s)}-${4 * s} ${8 * s}h-${12 * s}l-${4 * s}-${8 * s}z"/>`;
 
-  const ROOMS = [
+  const mount = (x, y, s, fill) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0-27c9 7 18 9 27 9 0 27-8 43-27 52-19-9-27-25-27-52 9 0 18-2 27-9Z" fill="url(#a-silver)"/><path d="M0-19c6 5 13 7 20 7 0 20-6 33-20 40-14-7-20-20-20-40 7 0 14-2 20-7Z" fill="${fill}"/><path d="M0-19v47M-20 3h40" stroke="#d6e6ea" stroke-width="2.5"/></g>`;
+
+  // One picture for each room in the engine, by id.
+  const ROOMS = {
     // Lantern Stair: a stair climbing past hanging lamps
-    () => {
+    stair: () => {
       const steps = range(11).map((i) => `<path d="M${i * 27 - 6} ${236 - i * 15}h320v26h-320z" fill="hsl(195 ${36 - i}% ${11 + i * 1.7}%)"/><path d="M${i * 27 - 6} ${236 - i * 15}h320" stroke="#5f97a0" stroke-opacity=".5"/>`).join('');
       return `<rect width="300" height="240" fill="url(#a-wall)"/><path d="M96 170V70q0-46 46-46t46 46v100z" fill="#0a1a20"/><path d="M104 170V72q0-38 38-38t38 38v98z" fill="#1d5566"/><path d="M142 34v136M104 92h76" stroke="#0a1a20" stroke-width="4"/>${steps}${hang(40, 58, 1)}${hang(92, 30, 0.8)}${hang(206, 40, 0.9)}${hang(262, 20, 1.05)}`;
     },
     // Still Pool: arches around dark water that holds a reflection
-    () => {
+    pool: () => {
       const arch = (x) => `<path d="M${x} 158V76q0-34 32-34t32 34v82z" fill="#0a1a20"/><path d="M${x + 6} 158V78q0-28 26-28t26 28v80z" fill="#16414e"/>`;
       const column = (x) => `<path d="M${x} 0h22v176h-22z" fill="#336673"/><path d="M${x + 14} 0h8v176h-8z" fill="#1c424d"/><path d="M${x - 6} 168h34v14h-34z" fill="#3f7884"/>`;
       return `<rect width="300" height="240" fill="url(#a-wall)"/>${arch(38)}${arch(118)}${arch(198)}<path d="M0 158h300v82H0z" fill="url(#a-floor)"/><ellipse cx="150" cy="204" rx="138" ry="34" fill="#3f7884"/><ellipse cx="150" cy="202" rx="130" ry="29" fill="url(#a-water)"/>
         <g class="rings"><ellipse cx="150" cy="202" rx="40" ry="9"/><ellipse cx="150" cy="202" rx="76" ry="17"/><ellipse cx="150" cy="202" rx="108" ry="24"/></g><ellipse class="glow" cx="150" cy="200" rx="110" ry="42" fill="url(#a-glow)"/>${column(14)}${column(264)}`;
     },
     // Long Archive: shelves running away to a lit door
-    () => {
+    archive: () => {
       const r = dice(5);
       const inks = ['#8c4a2c', '#2f7f7a', '#c79436', '#7c3a63', '#4d6f94', '#a9b7a6', '#5d7a3a'];
       // u runs from the front of a wall (0) to the back (1); v from its top (0) to its bottom (1).
@@ -129,9 +132,50 @@
       };
       return `<rect width="300" height="240" fill="#0d2229"/><path d="M0 240 112 144h76l112 96z" fill="url(#a-floor)"/><path d="M126 240 142 144h16l16 96z" fill="#7c3a63" opacity=".55"/><path d="M112 68h76v76h-76z" fill="#1b4350"/><circle class="glow" cx="150" cy="112" r="92" fill="url(#a-glow)"/><path d="M132 144v-34q0-18 18-18t18 18v34z" fill="#ffdf94"/>${wall(0)}${wall(1)}`;
     },
-  ];
+    // Sunken Crypt: tombs under low vaults, with black water creeping in
+    crypt: () => {
+      const vault = (x) => `<path d="M${x} 156V88q0-46 50-46t50 46v68z" fill="#0a1a20"/><path d="M${x + 9} 156V90q0-38 41-38t41 38v66z" fill="#2a2340"/>`;
+      const tomb = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-44 0h88l-6 36h-76z" fill="#2b4c5a"/><path d="M-51-9h102v11h-102z" fill="#6c98a3"/><path d="M-32-9q3-14 16-14h32q13 0 16 14z" fill="#4a7683"/><path d="M-26 9h52v17h-52z" fill="none" stroke="#132c35" stroke-width="3"/></g>`;
+      return `<rect width="300" height="240" fill="url(#a-wall)"/>${vault(0)}${vault(100)}${vault(200)}<circle cx="150" cy="98" r="25" fill="#d9468a" opacity=".55"/><circle cx="150" cy="98" r="21" fill="#12030e"/><path d="M0 154h300v86H0z" fill="url(#a-floor)"/>${tomb(58, 170, 0.85)}${tomb(242, 170, 0.85)}${tomb(150, 188, 1.2)}
+        <path d="M0 216q37-10 75 0t75 0 75 0 75 0v24H0z" fill="#082329" opacity=".9"/><path d="M0 216q37-10 75 0t75 0 75 0 75 0" fill="none" stroke="#5fa7ac" stroke-width="2" opacity=".7"/>${hang(50, 40, 0.8)}${hang(250, 40, 0.8)}`;
+    },
+    // Shield Hall: old shields along a panelled wall
+    hall: () => {
+      const banner = (x) => `<path d="M${x} 24h34v96l-17-16-17 16z" fill="#7c3a63"/><path d="M${x + 6} 24h4v88l-4 4zM${x + 24} 24h4v92l-4-4z" fill="#c79436"/>`;
+      return `<rect width="300" height="240" fill="url(#a-wall)"/>${range(7).map((i) => `<path d="M${i * 50 - 3} 0h6v170h-6z" fill="#16343e"/>`).join('')}<path d="M0 26h300v10H0zM0 146h300v12H0z" fill="#3f7884"/>${banner(83)}${banner(183)}${mount(50, 84, 1.15, 'url(#a-ward)')}${mount(150, 82, 1.5, 'url(#a-gold)')}${mount(250, 84, 1.15, 'url(#a-ward)')}
+        <path d="M0 170h300v70H0z" fill="url(#a-floor)"/><path d="M96 240l22-70h64l22 70z" fill="#1c4f78" opacity=".7"/>${hang(100, 20, 0.8)}${hang(200, 20, 0.8)}`;
+    },
+    // Signal Tower: a fire on the roof, seen from every hill
+    tower: () => {
+      const r = dice(31);
+      const stars = range(34).map(() => `<circle cx="${f1(r() * 300)}" cy="${f1(20 + r() * 90)}" r="${f1(0.5 + r() * 1.1)}" fill="#dff1ee"/>`).join('');
+      return `<rect width="300" height="240" fill="#143748"/>${stars}<path d="M0 158V122l40-24 36 26 40-34 44 36 34-22 40 30 34-24 32 18v30z" fill="#0f2b38"/><circle class="glow" cx="150" cy="104" r="120" fill="url(#a-glow)"/>
+        <path d="M0 176v-30h28v14h30v-14h28v14h30v-14h68v14h30v-14h28v14h30v-14h28v30z" fill="#336673"/><path d="M0 170h300v70H0z" fill="url(#a-floor)"/><path d="M142 158h16l8 42h-32z" fill="#7a3f1c"/><path d="M106 134h88q-6 30-44 30t-44-30z" fill="url(#a-bronze)"/>
+        <path d="M120 136c-14-26 8-36 8-60 14 8 16 20 16 28 6-10 8-26 2-42 26 14 26 38 24 48 5-4 7-9 7-15 12 14 11 30 3 41z" fill="url(#a-beacon)"/><path d="M134 136c-8-16 6-22 8-36 12 8 12 18 11 24 4-2 6-5 7-9 7 8 6 15 2 21z" fill="url(#a-gold)"/><path d="M12 0h20v176H12zM268 0h20v176h-20z" fill="#1c424d"/><path d="M0 0h300v20q-150 26-300 0z" fill="#16343e"/>`;
+    },
+    // Moon Forge: an anvil in front of a furnace with a crescent mouth
+    forge: () => {
+      const tool = (x, head) => `<path d="M${x} 62v50" stroke="#b86f3c" stroke-width="4"/>${head}`;
+      return `<rect width="300" height="240" fill="url(#a-wall)"/><path d="M78 176V84l34-28V0h76v56l34 28v92z" fill="#1a3a45"/><path d="M112 56h76M78 84h144" stroke="#4d7d88" stroke-width="3"/><circle class="glow" cx="150" cy="122" r="92" fill="url(#a-glow)"/><circle cx="150" cy="122" r="40" fill="#0a1a20"/><circle cx="150" cy="122" r="34" fill="url(#a-beacon)"/><circle cx="164" cy="114" r="28" fill="#0a1a20"/>
+        <path d="M14 60h52M234 60h52" stroke="#6a94a0" stroke-width="4"/>${tool(28, '<path d="M18 106h20v14h-20z" fill="url(#a-silver)"/>')}${tool(52, '<path d="M44 108h16l-3 22h-10z" fill="url(#a-silver)"/>')}${tool(248, '<path d="M240 108q8 26 16 0z" fill="url(#a-silver)"/>')}${tool(272, '<path d="M262 106h20v14h-20z" fill="url(#a-silver)"/>')}
+        <path d="M0 176h300v64H0z" fill="url(#a-floor)"/><path d="M126 206h48l8 34h-64z" fill="#4c342a"/><path d="M98 178h92q-4 12-24 14l4 16h-40l4-16q-30-2-36-14z" fill="url(#a-iron)" stroke="#8aa9b2" stroke-width="2"/>`;
+    },
+    // Wind Gallery: a high open colonnade with its banners streaming
+    gallery: () => {
+      const gust = (x, y, w) => `<path d="M${x} ${y}q${w / 4}-9 ${w / 2} 0t${w / 2} 0" fill="none" stroke="#d6eeea" stroke-width="2" stroke-linecap="round" opacity=".5"/>`;
+      const pillar = (x) => `<path d="M${x} 24h18v150h-18z" fill="#4a8390"/><path d="M${x + 11} 24h7v150h-7z" fill="#275562"/><path d="M${x - 5} 24h28v9h-28zM${x - 5} 166h28v11h-28z" fill="#6fa3ac"/>`;
+      const flag = (x, y, ink) => `<path d="M${x} ${y}q18-11 34 0t34-2l-9 13 10 11q-18 11-35 2t-34 2z" fill="${ink}"/>`;
+      return `<rect width="300" height="240" fill="#2b7383"/><circle cx="196" cy="74" r="21" fill="#f4e9c4"/><circle cx="188" cy="70" r="19" fill="#2b7383"/><path d="M0 170v-34l46-22 40 20 52-34 48 30 44-18 70 34v24z" fill="#1c5160"/>${gust(20, 62, 84)}${gust(96, 100, 110)}${gust(206, 118, 80)}${gust(120, 48, 60)}
+        ${pillar(8)}${pillar(96)}${pillar(186)}${pillar(274)}<path d="M0 0h300v26H0z" fill="#275562"/>${flag(26, 54, '#c79436')}${flag(114, 62, '#a9446f')}${flag(204, 54, '#c79436')}<path d="M0 174h300v66H0z" fill="url(#a-floor)"/><path d="M0 174h300" stroke="#6fa3ac" stroke-width="3"/>${hang(62, 34, 0.7)}${hang(240, 34, 0.7)}`;
+    },
+    // Echo Chamber: ring within ring of stone, around one great bell
+    echo: () => {
+      const ring = (k) => { const w = 150 - k * 23; const top = 6 + k * 13; const foot = 240 - k * 15; return `<path d="M${150 - w} ${foot}V${top + w * 0.72}Q${150 - w} ${top} 150 ${top}T${150 + w} ${top + w * 0.72}V${foot}z" fill="hsl(${194 + k * 6} ${40 - k * 2}% ${27 - k * 3.6}%)" stroke="#6fa3ac" stroke-opacity="${f1(0.7 - k * 0.1)}" stroke-width="2"/>`; };
+      return `<rect width="300" height="240" fill="#1b4350"/>${range(5).map(ring).join('')}<path d="M0 240 96 176h108l96 64z" fill="url(#a-floor)"/><circle class="glow" cx="150" cy="116" r="86" fill="url(#a-glow)"/><path d="M150 58v24" stroke="#0a1a20" stroke-width="5"/><path d="M150 78c18 0 24 14 26 34 1 14 4 20 11 27h-74c7-7 10-13 11-27 2-20 8-34 26-34z" fill="url(#a-gold)"/><path d="M116 132h68" stroke="#96600f" stroke-width="3"/><circle cx="150" cy="144" r="7" fill="#d98a16"/>`;
+    },
+  };
   const smoke = () => `<g class="smoke">${[[40, 214, 70], [120, 230, 86], [205, 222, 78], [270, 208, 66], [160, 190, 60]].map(([x, y, s], i) => `<circle cx="${x}" cy="${y}" r="${s}" fill="url(#a-smoke)" style="animation-delay:-${i * 1.3}s"/>`).join('')}</g>`;
-  const room = (k) => `<svg class="backdrop" viewBox="0 0 300 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${ROOMS[k]()}${smoke()}</svg>`;
+  const room = (id) => `<svg class="backdrop" viewBox="0 0 300 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${ROOMS[id]()}${smoke()}</svg>`;
 
   // ---------- the people ----------
   const eyes = (y, iris, o) => {
