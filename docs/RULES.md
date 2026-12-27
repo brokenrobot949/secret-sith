@@ -11,7 +11,7 @@ The Jedi are guarding their temple through a bad night, and at least one of them
 | **Jedi** | the Council convicts a Sith, or the Light track fills |
 | **Sith** | the Shadow track fills, or the Council convicts a loyal Jedi |
 
-**The Council gets one conviction.** It ends the game, right or wrong. Nobody is ever knocked out early, unless you choose to [hunt both Sith](#hunting-both-sith).
+**The Council gets one conviction.** It ends the game, right or wrong. Nobody is ever knocked out early, unless you choose to [hunt both Sith](#hunting-both-sith). You can also choose to allow [duels](#duels), which are another way to unmask somebody.
 
 ## Setup
 
@@ -89,6 +89,29 @@ With 7 or 8 players you can agree on a longer game, where the Jedi must convict 
 - **Convicting a loyal Jedi loses at once**, whether or not a Sith has been caught.
 - The two Sith win or lose together, even if one of them has left the table.
 
+## Duels
+
+You can agree to allow duels, at any table size. Then each tribunal can have **one duel**, after the arguing and before the vote.
+
+1. **Make a challenge.** The Warden may challenge anyone. If they do not want to, the chance passes clockwise until somebody makes a challenge or everybody has passed. Nobody can refuse one.
+2. **Choose three moves.** Both duelists secretly choose three moves, in order. The same move can be used more than once.
+3. **Compare them.** The first moves meet, then the second, then the third. Whoever wins more of the three wins the duel. If it is level, both choose three more.
+4. **Unmask the loser.** The loser shows their role.
+
+| Move | Beats | Loses to |
+|---|---|---|
+| **Strike** | Push | Guard |
+| **Push** | Guard | Strike |
+| **Guard** | Strike | Push |
+
+What happens next depends on who lost:
+
+- **A Sith is as good as convicted.** The Jedi win. If you are hunting both and this is the first, they leave, the Shadow falls back 3 steps and a new vigil begins without a vote.
+- **A Jedi who made the challenge moves the Shadow 2 steps.**
+- **A Jedi who was challenged moves the Shadow 1 step.**
+
+If that fills the Shadow, the Sith win at once. If not, the Jedi who lost stays on watch and plays cards as usual, and can still be Warden. They have no vote, cannot duel again and cannot be convicted. The rest of the table then votes, and a majority is more than half of the people who still have a vote.
+
 ## Reading the signs
 
 - One Dark card proves nothing. The omen alone is Dark a third of the time.
@@ -107,4 +130,5 @@ You need pens, a cup or bowl for each chamber, and a stack of identical paper sl
 - **Spent cards.** Keep a private list and cross off each one-use card as you play it. When you become Warden, un-cross Search, Ward and Beacon. Compare lists at the end of the game.
 - **Omens.** Fold 8 slips marked L and 4 marked D. Mix them every vigil and drop one into each chamber's cup with the players' slips.
 - **Leave out the Veil.** On paper, a searcher would see through it.
+- **Duels.** Each duelist writes three letters on a slip, **S**, **G** or **P**, and both turn them over together.
 - **Tracks.** Keep the Light and the Shadow with coins or tally marks.

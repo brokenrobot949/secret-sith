@@ -68,6 +68,13 @@
       { wave: 'triangle', hz: 320, to: 170, at, len: 0.14, vol: 0.4 },
       { pass: 'bandpass', hz: 1000, at, len: 0.05, vol: 0.5 },
     ]),
+    // Two moves meet in a duel: a knock, with a bright ring after it.
+    clash: [
+      { pass: 'bandpass', hz: 2400, to: 900, at: 0, len: 0.09, vol: 0.8 },
+      { wave: 'triangle', hz: 360, to: 190, at: 0, len: 0.16, vol: 0.5 },
+      { wave: 'sine', hz: 1320, at: 0.01, len: 0.5, vol: 0.1 },
+      { wave: 'sine', hz: 1865, at: 0.01, len: 0.35, vol: 0.06 },
+    ],
     heart: [[0, 1], [0.24, 0.65]].flatMap(([at, loud]) => [
       { wave: 'sine', hz: 95, to: 48, at, len: 0.18, vol: 0.6 * loud },
       { wave: 'triangle', hz: 330, to: 150, at, len: 0.18, vol: 0.45 * loud },

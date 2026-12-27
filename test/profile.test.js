@@ -91,7 +91,8 @@ test('totals split by side, table and ending', () => {
   const s = profile.stats([win({ vigils: 4 }), game({ side: 'sith', players: 5, vigils: 6 }), win({ side: 'sith', reason: 'shadow', players: 5, vigils: 2 }), win({ reason: 'convicted' })]);
   assert.deepEqual([s.all, s.jedi, s.sith], [{ played: 4, won: 3 }, { played: 2, won: 2 }, { played: 2, won: 1 }]);
   assert.deepEqual(s.sizes, [{ players: 5, played: 2, won: 1 }, { players: 6, played: 2, won: 2 }, { players: 7, played: 0, won: 0 }, { players: 8, played: 0, won: 0 }]);
-  assert.deepEqual(s.reasons, { convicted: 1, light: 1, wrongConviction: 0, shadow: 2 });
+  assert.deepEqual(s.reasons, { convicted: 1, duel: 0, light: 1, wrongConviction: 0, shadow: 2 });
+  assert.deepEqual([s.duels, s.bested], [0, 0], 'games saved before there were duels still add up');
   assert.deepEqual(s.streak, { now: 2, best: 2 });
   assert.deepEqual([s.quickest, s.longest, s.vigils, s.cards.light], [2, 6, 15, 12]);
   const none = profile.stats([]);

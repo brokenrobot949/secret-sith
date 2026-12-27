@@ -16,6 +16,7 @@ Secret Sith is a hidden-traitor deduction game for 5 to 8 players. Play alone ag
 - The temple adds one random omen to every chamber, so a Dark card might be a traitor or just bad luck.
 - Each game picks its rooms at random from nine, and every room bends one rule. The Long Archive lets you keep your Search, and in the Sunken Crypt every Dark counts double. You can turn these **room powers** off for a plainer game.
 - Then the Council argues. It gets **one conviction**, and that ends the game, right or wrong. With 7 or 8 players you can choose a longer game, where the Jedi have to convict both Sith.
+- For more drama, turn on **duels**. Before each vote, one player can challenge another to three secret moves of Strike, Guard and Push. The loser has to show their role, and a Jedi who picks a fight and loses it hands the Shadow two steps.
 
 The [full rules](docs/RULES.md) include how to play at a table with pens and paper. The [design notes](docs/DESIGN.md) cover how the game was balanced and what still needs work.
 
@@ -52,7 +53,7 @@ The game is plain HTML, CSS and JavaScript with no dependencies. Node 22 or newe
 | `js/fx.js` | Sparks and smoke |
 | `js/sound.js` | Every sound effect, built from tones and noise in code |
 | `icons/`, `manifest.webmanifest` | The picture phones use on the home screen. `icon.svg` is the original, and the PNG files are copies of it |
-| `tools/simulate.js` | Plays thousands of bot games to check balance. Add `rooms` to see what each room power does, or `both` for the hunt for both Sith |
+| `tools/simulate.js` | Plays thousands of bot games to check balance. Add `rooms` to see what each room power does, `both` for the hunt for both Sith, or `duels` for duels |
 
 When you change a script or the stylesheet, raise the `?v=` numbers in `index.html` so returning players do not get a mix of old and new files.
 
@@ -61,6 +62,7 @@ node --test
 node tools/simulate.js 2000
 node tools/simulate.js 8000 rooms
 node tools/simulate.js 4000 both
+node tools/simulate.js 4000 duels
 ```
 
 ## Legal

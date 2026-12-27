@@ -28,6 +28,9 @@
   // `scout`: the value of searching a certain traitor. `hold`: the price of using up a card.
   // `crowd`: how much each chambermate who might also search takes off that. `whim`: how much bots vary.
   const WORTH = { mate: 0.5, scout: 0.45, crowd: 0.4, hold: 0.02, whim: 0.12 };
+  // When a loyal bot asks for a duel: at least this sure of somebody, but not sure enough to vote,
+  // and with at most `late` steps of Shadow to go. A Sith asks when winning would fill the track.
+  const DARE = { sure: 0.35, late: 3 };
   // How much a loyal Warden likes the top suspect in each kind of room.
   const SEATING = { shown: 0.3, honest: 0.1, double: -0.3, cover: -0.2 };
 
@@ -113,8 +116,8 @@
     const omens = view.config.omens;
     const out = Array(n).fill(0);
     let sum = 0;
-    // Whoever has been caught is part of every theory.
-    combos(pool, view.config.sith).filter((t) => view.out.every((i) => t.includes(i))).forEach((theory) => {
+    // Whoever has been caught is part of every theory, and nobody who lost a duel is part of any.
+    combos(pool, view.config.sith).filter((t) => view.out.every((i) => t.includes(i)) && !t.some((i) => view.unmasked.includes(i))).forEach((theory) => {
       const sith = new Set(theory);
       const key = theory.join();
       let w = 1;
@@ -135,6 +138,7 @@
 
   const seated = (view) => view.players.map((_, i) => i).filter((i) => !view.out.includes(i));
   const others = (view) => seated(view).filter((i) => i !== view.me);
+  const suspects = (view) => others(view).filter((i) => !view.unmasked.includes(i));
   const best = (list, score) => list.reduce((a, b) => (score(b) > score(a) ? b : a));
 
   function randomGroups(view, rng) {
@@ -235,7 +239,7 @@
   function chooseReport(view, mind, rng) {
     const { saw, target, dark } = view.chamber;
     if (!view.isSith || view.chamber.power.honest) return engine.isSabotage(saw) ? 'sabotage' : 'clean';
-    if (view.sith.includes(target)) return 'clean';
+    if (view.sith.includes(target) || view.unmasked.includes(target)) return 'clean'; // nobody would believe it of a proven Jedi
     if (dark === 0) return 'clean'; // anything else would be a provable lie
     return rng() < HABITS.frame ? 'sabotage' : 'clean';
   }
@@ -254,15 +258,29 @@
     if (view.isSith) {
       // One wrong conviction wins the game, so join any pile-on that lands on a Jedi.
       const heat = suspicion(view, null, true);
-      const jedi = others(view).filter((i) => !view.sith.includes(i));
+      const jedi = suspects(view).filter((i) => !view.sith.includes(i));
+      if (!jedi.length) return null;
       const called = (i) => Object.values(view.accusations).filter((t) => t === i).length;
       const mark = best(jedi, (i) => heat[i] + called(i) * 0.2 + rng() * 0.02);
       return heat[mark] + called(mark) * 0.1 > 0.45 ? mark : null;
     }
     const sus = suspicion(view, mind);
-    const mark = best(others(view), (i) => sus[i]);
+    const mark = best(suspects(view), (i) => sus[i]);
     return sus[mark] >= neededCertainty(view, mind) ? mark : null;
   }
+
+  // Who this seat wants to duel tonight, or null.
+  function chooseChallenge(view, mind, rng) {
+    const left = view.config.shadowGoal - view.shadow;
+    if (view.isSith) {
+      const jedi = suspects(view).filter((i) => !view.sith.includes(i));
+      return left <= engine.DUEL.challenged && jedi.length ? jedi[Math.floor(rng() * jedi.length)] : null;
+    }
+    const sus = suspicion(view, mind);
+    const mark = best(suspects(view), (i) => sus[i]);
+    return left <= DARE.late && sus[mark] >= DARE.sure && sus[mark] < neededCertainty(view, mind) ? mark : null;
+  }
+  const chooseMoves = (rng) => Array.from({ length: engine.DUEL.throws }, () => engine.MOVES[Math.floor(rng() * engine.MOVES.length)]);
 
   // One line of table talk, and who (if anyone) it points at. `heard` is what others already said.
   function speak(view, mind, rng, heard) {
@@ -272,7 +290,8 @@
       return from[Math.floor(rng() * from.length)];
     };
     const sus = suspicion(view, mind, view.isSith);
-    const targets = others(view).filter((i) => !(view.isSith && view.sith.includes(i)));
+    const targets = suspects(view).filter((i) => !(view.isSith && view.sith.includes(i)));
+    if (!targets.length) return { text: pick(['You have all shown what you are. That leaves me.', 'There is nobody left to hide behind.']), target: null };
     const mark = best(targets, (i) => sus[i]);
     const name = view.players[mark].name;
     const now = view.history[view.history.length - 1];
@@ -280,7 +299,7 @@
     const search = mine.searches.find((q) => q.by === view.me && q.target !== null);
     const against = now.chambers.flatMap((c) => c.searches).find((q) => q.target === view.me && q.says === 'sabotage');
 
-    if (against && !mine.power.honest) return { text: `${view.players[against.by].name} is lying. My card was clean, and only a Sith would say otherwise.`, target: against.by };
+    if (against && !mine.power.honest && targets.includes(against.by)) return { text: `${view.players[against.by].name} is lying. My card was clean, and only a Sith would say otherwise.`, target: against.by };
     if (search && search.says === 'sabotage') return { text: `I turned over ${view.players[search.target].name}'s card myself. It was sabotage.`, target: search.target };
     const lie = view.history.flatMap((v) => v.chambers).find((c) => c.dark + c.eclipse === 0 && c.searches.some((q) => q.by === mark && q.says === 'sabotage'));
     if (lie) return { text: pick([`${name} reported sabotage in the ${lie.name}, and there was none. That is a lie.`, `Check the record. ${name} claims sabotage that never happened.`, `${name} lied to this Council. I need nothing else.`]), target: mark };
@@ -289,7 +308,7 @@
     const twice = proof.some((c) => !c.power.shown && c.power.omens === 1);
     const seen = proof.find((c) => c.power.shown || c.power.omens > 1);
     const eclipsed = view.history.some((v) => v.chambers.some((c) => c.eclipse && c.members.includes(mark) && !c.searches.some((q) => q.by === mark)));
-    const typical = (view.config.sith - view.out.length) / seated(view).length;
+    const typical = (view.config.sith - view.out.length) / (seated(view).length - view.unmasked.length);
     if (sus[mark] < typical * 1.25) {
       return { text: pick(['One bad omen proves nothing. Keep watching.', 'I have no name for you yet.', 'It could still be any of us.', 'Give it another vigil before we ruin someone.', 'If we guess wrong, we hand them the temple.', 'I would rather search again than vote tonight.', 'Nothing I saw tonight points to one person.']), target: null };
     }
@@ -300,5 +319,5 @@
     return { text: pick([`I would like to see ${name} seated with someone I trust.`, `If you made me choose tonight, I would say ${name}.`, `Search ${name} next time. That is all I ask.`]), target: mark };
   }
 
-  return { MODEL, HABITS, PATIENCE, WORTH, SEATING, createMind, suspicion, chooseGroups, chooseCard, chooseTarget, chooseReport, chooseVote, speak };
+  return { MODEL, HABITS, PATIENCE, WORTH, DARE, SEATING, createMind, suspicion, chooseGroups, chooseCard, chooseTarget, chooseReport, chooseChallenge, chooseMoves, chooseVote, speak };
 });

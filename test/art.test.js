@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const art = require('../js/art.js');
-const { SETUPS, ROOMS, SHARED, SITH_ONLY } = require('../js/engine.js');
+const { SETUPS, ROOMS, SHARED, SITH_ONLY, MOVES } = require('../js/engine.js');
 
 const pictures = () => [
   art.wordmark(), art.role(true), art.role(false),
@@ -10,6 +10,7 @@ const pictures = () => [
   ...ROOMS.map((r) => art.room(r.id)),
   ...art.PEOPLE.map((_, i) => art.portrait(i)),
   ...Object.keys(art.CARDS).map((k) => art.card(k)),
+  ...Object.keys(art.MOVES).map((k) => art.move(k)),
   ...art.RANKS.map((_, k) => art.rank(k)),
   ...Object.keys(art.ICONS).flatMap((k) => ['iron', 'bronze', 'silver', 'gold'].map((m) => art.medal(k, m))),
 ];
@@ -21,6 +22,10 @@ test('there is a face for every seat and a picture for every room', () => {
 
 test('there is a picture for every card', () => {
   assert.deepEqual(Object.keys(art.CARDS).sort(), ['back', 'light', 'dark', ...SHARED, ...SITH_ONLY].sort());
+});
+
+test('there is a picture for every move in a duel', () => {
+  assert.deepEqual(Object.keys(art.MOVES).sort(), MOVES.slice().sort());
 });
 
 test('the bridge has one lantern for each step of the Light track', () => {

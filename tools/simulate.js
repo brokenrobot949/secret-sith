@@ -4,6 +4,7 @@
  *   node tools/simulate.js [games per table size]
  *   node tools/simulate.js [games per table size] rooms     what each room power does to the odds
  *   node tools/simulate.js [games per table size] both      what changes when the Jedi must convict both Sith
+ *   node tools/simulate.js [games per table size] duels     what changes when one duel is allowed before each vote
  */
 'use strict';
 const os = require('os');
@@ -36,8 +37,17 @@ function playGame(n, seed, config, habits) {
     } else if (s.phase === 'reveal') engine.proceed(s);
     else {
       engine.everyone(s).forEach((i) => { const said = bots.speak(view(i), minds[i], rng); if (said.target !== null) engine.accuse(s, i, said.target); });
+      if (engine.canDuel(s)) {
+        let on = null;
+        const by = engine.challengers(s).find((i) => { on = bots.chooseChallenge(view(i), minds[i], rng); return on !== null; });
+        if (by !== undefined) {
+          engine.challenge(s, by, on);
+          while (s.phase === 'duel') [by, on].forEach((i) => engine.stance(s, i, bots.chooseMoves(rng)));
+          continue; // the table talks again, unless that settled it
+        }
+      }
       const votes = {};
-      engine.everyone(s).forEach((i) => { votes[i] = bots.chooseVote(view(i), minds[i], rng); });
+      engine.jury(s).forEach((i) => { votes[i] = bots.chooseVote(view(i), minds[i], rng); });
       engine.vote(s, votes);
     }
   }
@@ -45,13 +55,14 @@ function playGame(n, seed, config, habits) {
 }
 
 function batch(n, games, config, habits, from) {
-  const out = { jedi: 0, vigils: 0, convicted: 0, light: 0, wrongConviction: 0, shadow: 0, turns: { jedi: 0, sith: 0 }, plays: { jedi: {}, sith: {} }, stuck: 0, first: 0, rooms: {} };
+  const out = { jedi: 0, vigils: 0, convicted: 0, light: 0, wrongConviction: 0, shadow: 0, duel: 0, duels: 0, turns: { jedi: 0, sith: 0 }, plays: { jedi: {}, sith: {} }, stuck: 0, first: 0, rooms: {} };
   for (let g = from || 0; g < (from || 0) + games; g++) {
     const s = playGame(n, 1000003 * n + g, config, habits);
     if (s.winner === 'jedi') out.jedi++;
     out[s.reason]++;
     out.vigils += s.vigil;
     if (s.vigil === 1) out.first++;
+    out.duels += s.history.filter((v) => v.duel).length;
     s.rooms.forEach(({ id }) => {
       const r = (out.rooms[id] = out.rooms[id] || { games: 0, won: 0, jedi: {}, sith: {} });
       r.games++;
@@ -161,12 +172,28 @@ async function bothReport(games) {
   kinds.forEach(({ n, config }, i) => console.log(row(`${n}p${config.powers ? ' powers' : ''}${config.both ? ', find both' : ''}`, merge(rs.slice(i * PARTS, (i + 1) * PARTS)), each * PARTS)));
 }
 
+// The usual game and the longer hunt, with and without a duel before each vote.
+async function duelReport(games) {
+  const PARTS = 2;
+  const tables = [[5], [6], [7], [8], [7, true], [8, true]];
+  const kinds = tables.flatMap(([n, both]) => [false, true].map((duels) => ({ n, config: { powers: true, both: !!both, duels } })));
+  const each = Math.ceil(games / PARTS);
+  const rs = await runJobs(kinds.flatMap((k) => Array.from({ length: PARTS }, (_, p) => Object.assign({ games: each, from: p * each }, k))));
+  const total = each * PARTS;
+  console.log(`${total} bot-only games per row, room powers on\n\n${HEAD}  |  Sith beaten in a duel, duels a game`);
+  kinds.forEach(({ n, config }, i) => {
+    const r = merge(rs.slice(i * PARTS, (i + 1) * PARTS));
+    console.log(`${row(`${n}p${config.both ? ', find both' : ''}${config.duels ? ', duels' : ''}`, r, total)}  |  ${pct(r.duel, total)}  ${(r.duels / total).toFixed(2)}`);
+  });
+}
+
 if (!isMainThread && workerData === 'simulate') {
   parentPort.on('message', ([i, j]) => {
     if (j.patience) Object.assign(bots.PATIENCE, j.patience);
     if (j.worth) Object.assign(bots.WORTH, j.worth);
     if (j.model) Object.assign(bots.MODEL, j.model);
     if (j.powers) engine.ROOMS.forEach((r) => { if (j.powers[r.id]) r.power = j.powers[r.id]; });
+    if (j.dare) Object.assign(bots.DARE, j.dare);
     if (j.sithHabits) Object.assign(bots.HABITS, j.sithHabits);
     parentPort.postMessage([i, batch(j.n, j.games, j.config, HABITS[j.habit], j.from)]);
   });
@@ -174,6 +201,8 @@ if (!isMainThread && workerData === 'simulate') {
   roomReport(Number(process.argv[2]) || 8000);
 } else if (require.main === module && process.argv[3] === 'both') {
   bothReport(Number(process.argv[2]) || 3000);
+} else if (require.main === module && process.argv[3] === 'duels') {
+  duelReport(Number(process.argv[2]) || 3000);
 } else if (require.main === module) {
   const games = Number(process.argv[2]) || 2000;
   const jobs = [5, 6, 7, 8].map((n) => ({ label: `${n} players`, n, games }));

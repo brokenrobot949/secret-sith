@@ -8,7 +8,7 @@ Everything else supports that question:
 
 - **Evidence you can argue about.** The temple deals its own omen into every chamber, so a single Dark card always has an innocent explanation.
 - **Everyone has a choice.** A Jedi can bet on a calm night (Beacon), bet on a bad one (Ward), pay for information (Search) or save those for later (Light). A Sith picks between sabotage, hiding and framing somebody, and has two one-off tricks.
-- **Nobody sits out.** A conviction ends the game, so there is no elimination. The optional [hunt for both Sith](#hunting-both-sith) is the one exception.
+- **Nobody sits out.** A conviction ends the game, so there is no elimination. The optional [hunt for both Sith](#hunting-both-sith) is the one exception. Someone who loses an optional [duel](#duels) keeps playing cards, but has no vote.
 - **The record is public.** The table shows what turned up around each person, so the arguing is about what it means and not about who remembers it.
 
 ## How the rules got here
@@ -123,6 +123,44 @@ Two things to know about it:
 - **The first Sith caught sits out**, for about two vigils in the simulator. They still win if their partner does, and in a game against bots they can watch the rest or skip through it.
 
 The bots do not read the voting record, and a Sith bot never votes against its partner to look loyal. People will do both, so these numbers are rougher than the rest. The settings are in `BOTH` in [`js/engine.js`](../js/engine.js).
+
+## Duels
+
+Duels are optional, and off by default. A duel is close to a coin flip, and this is a game about evidence.
+
+The first idea was simpler: anyone could challenge anyone, once each per tribunal. The loser was knocked out, and a Jedi who lost cost one step of Shadow. In a prototype with 1,500 bot games per cell, that went wrong in four ways:
+
+- **It gave the Sith a way out with 7 or 8 players.** Convicting either Sith won the game, but beating one in a duel only removed that one. A Sith about to be convicted did best to challenge somebody first, and the Jedi win rate fell from 68% to about 62%. Now a Sith who loses is as good as convicted.
+- **Duels on a hunch took over.** When Jedi bots challenged anyone they were 35% sure of, duels decided about 70 to 85% of games. Now there is one duel a night for the whole table.
+- **People sat out.** Now a Jedi who loses stays on watch, and only their vote goes.
+- **Asking early cost next to nothing.** With a price of one step, a Jedi who challenged somebody early did about as well as one who never did. This is how many points challenging moved the Jedi win rate, where "early" means more than 3 steps of Shadow to go:
+
+| Price of losing | Early challenges | Late challenges |
+|---|---|---|
+| 1 step | −3 to +4 | −3 to +6 |
+| 2 steps | −15 to −1 | −7 to +3 |
+| **2 steps for the challenger, 1 for the challenged** | −10 to −2 | −4 to +5 |
+
+Two steps for everybody punished late duels too, and let a Sith go for the win from two steps out instead of one. Charging only the challenger keeps the late duel worth having.
+
+This is where it ended up, from `node tools/simulate.js 4000 duels`, with room powers on:
+
+| | Jedi win without duels | Jedi win with duels | Duels a game | Sith convicted | Sith beaten in a duel | Light filled | Jedi framed | Shadow filled |
+|---|---|---|---|---|---|---|---|---|
+| 5 players | 66.2% | 64.7% | 0.77 | 29.6% | 24.3% | 10.8% | 10.9% | 24.4% |
+| 6 players | 63.6% | 59.9% | 0.52 | 15.5% | 12.0% | 32.5% | 19.6% | 20.5% |
+| 7 players | 68.1% | 69.0% | 0.34 | 47.8% | 11.4% | 9.8% | 15.0% | 16.0% |
+| 8 players | 68.5% | 70.5% | 0.31 | 48.1% | 10.0% | 12.4% | 15.3% | 14.1% |
+| 7 players, hunting both | 64.7% | 64.3% | 0.46 | 20.0% | 6.1% | 38.1% | 17.2% | 18.5% |
+| 8 players, hunting both | 68.5% | 67.3% | 0.40 | 19.9% | 4.8% | 42.7% | 17.4% | 15.3% |
+
+Things to know about it:
+
+- **With 6 players, duels cost the Jedi a few points**, whatever the price. The bots duel there anyway.
+- **An early challenge is almost proof of a Jedi.** A lone Sith who challenges somebody risks the whole game. The bots do not read anything into it. In the prototype, Jedi who did gained up to about 4 points.
+- **A duel is pure luck against a bot**, which picks its moves at random.
+
+When a bot asks for a duel is set in `DARE` in [`js/bots.js`](../js/bots.js), and the prices are in `DUEL` in [`js/engine.js`](../js/engine.js).
 
 ## Known weak spots
 

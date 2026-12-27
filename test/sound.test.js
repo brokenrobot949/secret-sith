@@ -34,6 +34,7 @@ test('the sounds for secret choices are the same whatever the secret is', () => 
   assert.equal(press.turn, 'flip');
   assert.equal(press.look, 'flip');
   assert.equal(press.play, 'card');
+  assert.equal(press.move, 'tap'); // one entry for all three moves in a duel
   assert.equal(press.report, undefined); // only a Sith has two reports to choose from
 });
 

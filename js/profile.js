@@ -50,13 +50,14 @@
     const jedi = !s.players[i].isSith;
     const isSith = (p) => s.players[p].isSith;
     const last = s.history.length - 1;
+    const sealed = s.reason === 'shadow' && !!s.history[last].duel; // a lost duel filled the Shadow, not a card
     const r = {
       at, players: s.players.length, side: jedi ? 'jedi' : 'sith', won: (s.winner === 'jedi') === jedi, reason: s.reason, vigils: s.history.length,
       shadowLeft: s.config.shadowGoal - s.shadow,
       cards: Object.fromEntries(CARDS.map((k) => [k, 0])),
-      last: s.secrets[last][i] || null, // the card played on the final vigil, if this seat was still at the table
+      last: (!sealed && s.secrets[last][i]) || null, // the card played on the final vigil, if this seat was still at the table and the cards decided it
       votes: 0, hits: 0, against: 0, clinched: false, swift: false,
-      wards: 0, beacons: 0, finds: 0, fooled: 0,
+      wards: 0, beacons: 0, finds: 0, fooled: 0, duels: 0, bested: 0,
     };
     s.history.forEach((v, k) => {
       const card = s.secrets[k][i];
@@ -68,6 +69,7 @@
       if (jedi && card === 'beacon' && c.kindled) r.beacons += 1;
       if (jedi && c.searches.some((q) => q.by === i && q.says === 'sabotage')) r.finds += 1;
       if (card === 'veil' && c.searches.some((q) => q.target === i && !isSith(q.by))) r.fooled += 1;
+      if (v.duel && [v.duel.by, v.duel.on].includes(i)) { r.duels += 1; r.bested += Number(v.duel.loser !== i); }
       if (!v.vote) return;
       const mine = v.vote.votes[i];
       if (mine !== null && mine !== undefined) {
@@ -97,7 +99,7 @@
     return {
       all: score(games), jedi: score(side('jedi')), sith: score(side('sith')),
       sizes: Object.keys(engine.SETUPS).map(Number).map((n) => Object.assign({ players: n }, score(games.filter((g) => g.players === n)))),
-      reasons: Object.fromEntries(['convicted', 'light', 'wrongConviction', 'shadow'].map((k) => [k, count(games, (g) => g.reason === k)])),
+      reasons: Object.fromEntries(['convicted', 'duel', 'light', 'wrongConviction', 'shadow'].map((k) => [k, count(games, (g) => g.reason === k)])),
       cards: Object.fromEntries(CARDS.map((k) => [k, sum(games, (g) => g.cards[k])])),
       streak: streaks(games),
       vigils: sum(games, (g) => g.vigils),
@@ -105,6 +107,7 @@
       longest: games.length ? Math.max(...games.map((g) => g.vigils)) : null,
       jediVotes: sum(side('jedi'), (g) => g.votes), hits: sum(games, (g) => g.hits),
       wards: sum(games, (g) => g.wards), beacons: sum(games, (g) => g.beacons), finds: sum(games, (g) => g.finds), fooled: sum(games, (g) => g.fooled),
+      duels: sum(games, (g) => g.duels || 0), bested: sum(games, (g) => g.bested || 0), // games saved before there were duels have neither
     };
   }
 

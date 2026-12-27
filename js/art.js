@@ -293,6 +293,14 @@
   };
   const medal = (icon, metal) => `<svg class="medal ${metal}" viewBox="0 0 100 100" aria-hidden="true"><path d="${range(24).map((i) => { const a = (i * Math.PI) / 12; const r = i % 2 ? 45 : 49; return `${i ? 'L' : 'M'}${f1(50 + r * Math.cos(a))} ${f1(50 + r * Math.sin(a))}`; }).join('')}Z" fill="url(#a-${metal})"/><circle cx="50" cy="50" r="38" fill="none" stroke="#0b1a20" stroke-opacity=".35" stroke-width="2"/><g fill="currentColor">${ICONS[icon]}</g></svg>`;
 
+  // ---------- duels ----------
+  const MOVES = {
+    strike: () => `<circle cx="50" cy="50" r="49" fill="url(#a-beacon)"/><path d="M16 80C44 70 70 46 84 14 82 54 54 84 16 80Z" fill="#fff6d5"/><path d="M14 60C32 54 50 38 60 18" fill="none" stroke="#ffe3a0" stroke-width="4" stroke-linecap="round" opacity=".75"/><path d="M42 88C62 84 80 68 88 48" fill="none" stroke="#ffe3a0" stroke-width="4" stroke-linecap="round" opacity=".75"/>`,
+    guard: () => `<circle cx="50" cy="50" r="49" fill="url(#a-ward)"/><path d="M50 16c10 8 20 10 29 10 1 31-8 48-29 59-21-11-30-28-29-59 9 0 19-2 29-10Z" fill="#eaf5ff" stroke="#0c2444" stroke-width="4.500" stroke-linejoin="round"/><path d="M50 20c9 7 18 9 27 9.500 0 28-8 42-27 52Z" fill="#8dbfee"/>`,
+    push: () => `<circle cx="50" cy="50" r="49" fill="url(#a-glass)"/><g fill="none" stroke="#1c5a5a" stroke-width="4" stroke-linecap="round">${[30, 38, 46].map((r, i) => `<path d="M${f1(50 - r * 0.8)} ${f1(50 - r * 0.6)}A${r} ${r} 0 0 1 ${f1(50 + r * 0.8)} ${f1(50 - r * 0.6)}" opacity="${f1(0.9 - i * 0.25)}"/>`).join('')}</g><g fill="#123a40" transform="translate(0 9)">${ICONS.hand}</g>`,
+  };
+  const move = (kind) => `<svg class="token" viewBox="0 0 100 100" aria-hidden="true">${MOVES[kind]()}</svg>`;
+
   // ---------- the title, drawn as letters ----------
   function wordmark() {
     const G = {
@@ -309,5 +317,5 @@
     return `<svg class="wordmark" viewBox="-2 0 ${x} 68" role="img" aria-label="Secret Sith">${out}</svg>`;
   }
 
-  return { PEOPLE, ROOMS, CARDS, RANKS, ICONS, defs, scene, room, portrait, card, role, rank, medal, wordmark };
+  return { PEOPLE, ROOMS, CARDS, RANKS, ICONS, MOVES, defs, scene, room, portrait, card, role, rank, medal, move, wordmark };
 });

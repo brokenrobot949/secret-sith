@@ -44,10 +44,12 @@
     hall: { ward: 'Stop one step of Shadow in this chamber. Here, it counts as a Light too.' },
     tower: { beacon: 'This chamber kindles, even if a Dark turns up.' },
   };
+  const MOVE_NAME = { strike: 'Strike', guard: 'Guard', push: 'Push' };
+  const MOVE_LINE = { strike: 'A Strike cuts through a Push.', push: 'A Push breaks a Guard.', guard: 'A Guard turns a Strike.' };
   const MARKS = ['Unsure', 'Trust', 'Suspect'];
 
   // `me` is the seat whose games go into the records when several people share the device.
-  const setup = { mode: 'solo', count: 6, powers: 'on', hunt: 'one', you: '', me: 0, seats: CAST.map((_, i) => ({ name: '', human: i < 3 })) };
+  const setup = { mode: 'solo', count: 6, powers: 'on', hunt: 'one', duels: 'off', you: '', me: 0, seats: CAST.map((_, i) => ({ name: '', human: i < 3 })) };
   let game = null;
   let ui = null;
 
@@ -73,7 +75,7 @@
   try { sound.turn(storage.getItem(SOUND_KEY) !== 'off'); } catch (e) { /* blocked: leave the sound on */ }
   // Buttons that make a noise of their own. The whole room can hear these, so none of them may
   // depend on a secret: every role, every card played and every search has to sound the same.
-  const PRESS = { seat: 'tap', unseat: 'tap', random: 'tap', name: 'tap', mark: 'tap', turn: 'flip', look: 'flip', play: 'card' };
+  const PRESS = { seat: 'tap', unseat: 'tap', random: 'tap', name: 'tap', mark: 'tap', turn: 'flip', look: 'flip', play: 'card', move: 'tap', unmove: 'tap', 'moves-ok': 'card' };
   // One sound for a whole vigil, when the chambers are not turned over card by card.
   function soundVigil() {
     const all = game.chambers.map((c) => c.result);
@@ -90,8 +92,11 @@
   const robots = () => engine.everyone(game).filter((i) => !game.players[i].human);
   const solo = () => dealt().filter((i) => game.players[i].human).length === 1;
   const latest = () => game.history[game.history.length - 1];
-  // Who voted last. While the votes are counted, the engine may already have sent one of them away.
-  const voters = () => latest().chambers.flatMap((c) => c.members).sort((a, b) => a - b);
+  // Who voted last, or who is about to. While the votes are counted, the engine may already have sent one of them away.
+  const voters = () => (latest().vote ? latest().vote.voters : engine.jury(game));
+  const judges = () => engine.jury(game).filter((i) => game.players[i].human);
+  // Tonight's duel, whether or not it is settled.
+  const bout = () => game.duel || latest().duel;
   const isYou = (i) => solo() && game.players[i].human;
   const view = (i) => engine.viewFor(game, i);
   const majority = () => Math.floor(voters().length / 2) + 1;
@@ -105,6 +110,21 @@
   }
   // A card that can turn over. `front` is the picture on its face.
   const flip = (front, label, up, large, n, omen) => `<span class="flip${up ? ' up' : ''}${large ? ' large' : ''}${omen ? ' omen' : ''}" style="--n:${n || 0}"><span class="turn"><span class="back">${art.card('back')}</span><span class="front">${front}</span></span><span class="sr">${up ? `${label} ${omen ? 'omen' : 'card'}` : omen ? 'Face-down omen' : 'Face-down card'}</span></span>`;
+  // A row of people to choose from.
+  const ballots = (field, people, nobody) => {
+    const chosen = ui.form[field];
+    const option = (value, picture, label) => `<label><input type="radio" name="${field}" value="${value}"${String(chosen === undefined ? nobody ? '' : null : chosen) === String(value) ? ' checked' : ''}>${picture}<span>${label}</span></label>`;
+    return `<div class="ballots">${people.map((p) => option(p, face(p, 'mid'), name(p))).join('')}${nobody ? option('', NOBODY, 'Nobody') : ''}</div>`;
+  };
+  // Two duelists and their latest moves, hidden until `up`.
+  function ring({ by, on, sets }, up) {
+    const set = sets[sets.length - 1];
+    const wins = (side) => set.filter(([a, b]) => engine.clash(a, b) === side).length;
+    const duelist = (i, side) => `<div class="duelist">${face(i, up ? 'mid' : 'big')}<b>${name(i)}</b><span class="points" aria-hidden="true">${up ? wins(side) : 0}</span></div>`;
+    return `<div class="ring${up ? '' : ' live'}">${duelist(by, 1)}<ol class="bout">${set.map(([a, b]) => `<li class="${up ? `up ${CLASH[engine.clash(a, b)]}` : ''}"><span class="move-back">${art.move(a)}</span><span class="move-back">${art.move(b)}</span>${up ? `<span class="sr">${name(by)}: ${MOVE_NAME[a]}. ${name(on)}: ${MOVE_NAME[b]}.</span>` : ''}</li>`).join('')}</ol>${duelist(on, -1)}</div>`;
+  }
+  const CLASH = { 1: 'left', '-1': 'right', 0: 'level' };
+  const STAKES = `The loser shows their role. A Sith is as good as convicted. A Jedi stays on watch without a vote, and the Shadow moves ${engine.DUEL.challenger} steps if they made the challenge, or ${engine.DUEL.challenged} if they did not.`;
   const roomHead = (r) => `${art.room(r.id)}<h3>${r.name}</h3>${r.rule ? `<p class="power">${r.rule}</p>` : ''}`;
 
   // cards: nothing yet (undefined), dealt face down ('closed') or all shown ('open').
@@ -153,7 +173,7 @@
     const { light, shadow } = ui.shown;
     const was = ui.drawn || ui.shown;
     // The engine has already moved on when votes are counted. Do not let the bar give the result away.
-    const tonight = ['counting', 'verdict', 'counted', 'caught'].includes(ui.step) ? latest() : game;
+    const tonight = ['counting', 'verdict', 'counted', 'caught', 'duel', 'unmask'].includes(ui.step) ? latest() : game;
     hud.innerHTML = `<div class="hud-in"><span class="track light"><b>Light</b>${steps(light, lightGoal, was.light)}<span>${Math.min(light, lightGoal)} of ${lightGoal}</span></span>
       <span class="track shadow"><b>Shadow</b>${steps(shadow, shadowGoal, was.shadow)}<span>${Math.min(shadow, shadowGoal)} of ${shadowGoal}</span></span>
       <span class="when"><b>Vigil ${tonight.vigil}</b> <span class="soft">Warden: ${name(tonight.warden)}</span></span></div>`;
@@ -163,7 +183,7 @@
 
   // ---------- the record ----------
   function record() {
-    const over = game.phase === 'over';
+    const over = ui.step === 'over'; // the engine can know the ending a screen before you do
     // Tonight's column stays blank until its cards have been turned over.
     const history = ui.step === 'reveal' && !ui.revealed ? game.history.slice(0, -1) : game.history;
     const cell = (v, k, i) => {
@@ -181,15 +201,16 @@
     };
     const reports = history.flatMap((v) => v.chambers.flatMap((c) => c.searches.filter((q) => q.target !== null)
       .map((q) => `<li>Vigil ${v.vigil}: ${name(q.by)} searched ${name(q.target)} and reported <b>${q.says}</b>.${c.power.honest ? ` Nobody can lie in the ${c.name}.` : ''}</li>`)));
+    const duels = history.filter((v) => v.duel).map(({ vigil, duel: d }) => `<li>Vigil ${vigil}: ${name(d.by)} challenged ${name(d.on)}. <b>${name(d.loser)}</b> lost, and is a ${d.wasSith ? 'Sith' : 'Jedi'}.</li>`);
     const marks = solo() && !over;
-    const known = (i) => over || game.out.includes(i); // whose role is on the table
+    const known = (i) => over || game.out.includes(i) || game.unmasked.includes(i); // whose role is on the table
     return `<aside class="panel stack record-panel" aria-labelledby="rec"><h2 id="rec">The record</h2>
       <p class="soft">Read across a row to see what turned up in that person's chamber each vigil.</p>
       <div class="scroll"><table class="record"><thead><tr><th scope="col" style="text-align:left">Player</th>${marks ? '<th scope="col">Your note</th>' : ''}${history.map((v) => `<th scope="col" title="Vigil ${v.vigil}">${v.vigil}</th>`).join('')}</tr></thead>
       <tbody>${dealt().map((i) => `<tr><th scope="row"><span class="named">${face(i, 'small')}<span>${name(i)}${isYou(i) ? ' (you)' : ''}${known(i) ? `<br><b class="${game.players[i].isSith ? 'sith-tag' : ''}">${game.players[i].isSith ? 'Sith' : 'Jedi'}</b>` : ''}</span></span></th>${
         marks ? `<td>${isYou(i) || known(i) ? '' : `<button type="button" class="mark" data-do="mark" data-i="${i}" data-v="${ui.marks[i]}" aria-label="${markLabel(i)}">${MARKS[ui.marks[i]]}</button>`}</td>` : ''}${history.map((v, k) => cell(v, k, i)).join('')}</tr>`).join('')}</tbody></table></div>
       <div class="key"><span><i class="pip"></i> Dark</span>${game.rooms.some((r) => r.power.shown) ? '<span><i class="pip omen"></i> Dark omen</span>' : ''}<span><i class="pip total"></i> Eclipse</span><span>${SHIELD} Ward</span><span><i class="pip lit"></i> kindled</span><span><i class="pip none"></i> quiet</span><span>${SMALL_GLASS} searched</span>${over ? '<span><i class="guilty" style="width:18px;height:18px"></i> really sabotaged</span>' : ''}</div>
-      ${reports.length ? `<h3>Search reports</h3><ul class="reports">${reports.join('')}</ul>` : ''}</aside>`;
+      ${reports.length ? `<h3>Search reports</h3><ul class="reports">${reports.join('')}</ul>` : ''}${duels.length ? `<h3>Duels</h3><ul class="reports">${duels.join('')}</ul>` : ''}</aside>`;
   }
   const markLabel = (i) => `Note on ${name(i)}: ${MARKS[ui.marks[i]]}. Click to change.`;
 
@@ -197,6 +218,7 @@
   const wrap = (main) => `<div class="table"><div class="stack">${main}</div>${record()}</div>`;
   const wardenLine = () => `<div class="panel row">${face(game.warden, 'mid')}<p>${isYou(game.warden) ? 'You have set the watch as Warden.' : `<b>${name(game.warden)}</b> is Warden and has set the watch.`}</p></div>`;
   const said = (i, html, n) => `<li style="--n:${n}">${face(i, 'mid')}<span class="bubble">${html}</span></li>`;
+  const council = () => (ui.talk.length ? `<ul class="talk">${ui.talk.map((t, n) => said(t.by, `<b>${name(t.by)}</b>${esc(t.text)}`, n)).join('')}</ul>` : '');
   function votes() {
     const v = (latest().vote || {}).votes || {};
     return `<ul class="talk plainly">${voters().map((i) => `<li>${face(i, 'small')}<span>${name(i)} voted for ${v[i] === null || v[i] === undefined ? 'nobody' : `<b>${name(v[i])}</b>`}</span></li>`).join('')}</ul>`;
@@ -288,18 +310,61 @@
         <p class="lede soft">${rule} ${lit ? `${plural(lit, 'chamber')} kindled.` : 'No chamber kindled.'}</p></div>${rooms('open')}
         <div class="panel stack">${says.length ? `<ul class="talk">${says.join('')}</ul>` : ''}${game.vigil < c.firstTribunal ? '<p class="soft">There is no tribunal on the first vigil.</p>' : ''}<button class="go" type="button" data-do="proceed">${next}</button></div>`);
     },
+    // Before the vote: does anybody here want a duel?
+    offer() {
+      const able = judges();
+      const by = challenger();
+      const foes = engine.jury(game).filter((p) => p !== by);
+      return wrap(`<div class="panel stack"><h2>The tribunal</h2>${council()}</div>
+        <form class="panel stack" data-form="challenge"><h2>${solo() ? 'Do you want a duel?' : 'Does anyone want a duel?'}</h2><p class="lede">There can be one before the vote. ${STAKES}</p>
+        ${able.length > 1 ? `<fieldset class="choice"><legend>Who makes the challenge?</legend>${ballots('by', able)}</fieldset>` : ''}
+        ${by === null ? '' : `<fieldset class="choice"><legend>Who do ${solo() ? 'you' : 'they'} challenge?</legend>${ballots('on', foes)}</fieldset>`}
+        <div class="row"><button class="go" type="submit"${daring() ? '' : ' disabled'}>Challenge them</button><button class="plain" type="button" data-do="no-duel">No duel</button></div></form>`);
+    },
+    challenged() {
+      const { by, on } = game.duel;
+      return wrap(`<div class="panel stack"><h2>The tribunal</h2>${council()}</div>
+        <div class="curtain council"><div class="row">${face(by, 'big')}${face(on, 'big')}</div><h2>${name(by)} challenges ${isYou(on) ? 'you' : name(on)} to a duel</h2><p class="lede">${STAKES}</p>
+        <button class="go" type="button" data-do="fight">${[by, on].some((i) => game.players[i].human) ? 'Choose your moves' : 'Watch the duel'}</button></div>`);
+    },
+    pick() {
+      const i = ui.queue[0];
+      const d = game.duel;
+      const rival = name(i === d.by ? d.on : d.by);
+      const full = ui.moves.length === engine.DUEL.throws;
+      return wrap(`<div class="panel stack"><h2>${solo() ? '' : `${name(i)}: `}${d.sets.length ? 'It was level. Choose three more' : `Choose three moves against ${rival}`}</h2>
+        ${d.sets.length ? ring(d, true) : ''}<p class="lede soft">Your first move meets their first, and so on. Whoever wins more of the three wins the duel.</p>
+        <div class="moves">${engine.MOVES.map((m) => `<button class="move" type="button" data-do="move" data-move="${m}"${full ? ' disabled' : ''}>${art.move(m)}<b>${MOVE_NAME[m]}</b><small>${MOVE_LINE[m]}</small></button>`).join('')}</div>
+        <h3>Your moves, in order</h3><div class="row slots">${Array.from({ length: engine.DUEL.throws }, (_, k) => (ui.moves[k] ? `<button class="slot" type="button" data-do="unmove" data-i="${k}" aria-label="Move ${k + 1}: ${MOVE_NAME[ui.moves[k]]}. Take it back." title="Take it back">${art.move(ui.moves[k])}</button>` : `<span class="slot empty">${k + 1}</span>`)).join('')}
+        <button class="go" type="button" data-do="moves-ok"${full ? '' : ' disabled'}>Lock them in</button></div></div>`);
+    },
+    duel() {
+      return `<div class="curtain council"><h2>${bout().sets.length > 1 ? 'They go again' : 'The duel'}</h2>${ring(bout())}<p class="lede call" role="status">Three moves each.</p><button class="plain" type="button" data-do="skip">Skip the duel</button></div>`;
+    },
+    unmask() {
+      const { loser } = bout();
+      return `<div class="council moment">${face(loser, 'huge')}<h2>${isYou(loser) ? 'You lose' : `${name(loser)} loses`} the duel</h2><p class="lede">${isYou(loser) ? 'You turn over your role. You are' : `${name(loser)} turns over their role. ${name(loser)} is`}&hellip;</p><button class="plain" type="button" data-do="skip">Reveal now</button></div>`;
+    },
+    // A Jedi lost the duel, so the night goes on, unless the Shadow is full.
+    yielded() {
+      const d = latest().duel;
+      const you = isYou(d.loser);
+      const ended = game.phase === 'over';
+      return wrap(`<div class="curtain"><div class="role">${face(d.loser, 'huge')}<div class="stack"><h2>${you ? 'You are' : `${name(d.loser)} is`} a loyal Jedi</h2>
+        <p class="lede">The Shadow moves ${plural(d.steps, 'step')}, because ${you ? 'you' : 'they'} ${d.loser === d.by ? 'made the challenge and lost it' : 'lost the duel'}.${ended ? '' : ` ${you ? 'You stay' : 'They stay'} on watch, but cannot vote or duel again.`}</p>
+        <button class="go" type="button" data-do="yield-ok">${ended ? 'See how it ends' : 'On to the vote'}</button></div></div>${ring(d, true)}</div>`);
+    },
     tribunal() {
-      const ballots = (field, me) => {
-        const chosen = ui.form[field];
-        const none = chosen === undefined || chosen === '';
-        return `<div class="ballots">${engine.everyone(game).filter((p) => p !== me).map((p) => `<label><input type="radio" name="${field}" value="${p}"${String(chosen) === String(p) ? ' checked' : ''}>${face(p, 'mid')}<span>${name(p)}</span></label>`).join('')}<label><input type="radio" name="${field}" value=""${none ? ' checked' : ''}>${NOBODY}<span>Nobody</span></label></div>`;
-      };
+      const poll = (field, me) => ballots(field, engine.jury(game).filter((p) => p !== me), true);
       const me = humans()[0];
+      const able = judges();
+      const mute = humans().filter((h) => !able.includes(h));
+      const { duel } = latest();
       return wrap(`<div class="panel stack"><h2>The tribunal</h2><p class="lede"><b>${majority()} votes convict.</b> ${!game.config.both ? 'A conviction ends the game: name a Sith and the Jedi win, name a Jedi and the Sith win.' : game.out.length ? 'One Sith is left. Name them and the Jedi win. Name a Jedi and the Sith win.' : 'There are two Sith to find. Name one and the hunt goes on for the other. Name a Jedi and the Sith win.'}</p>
-        ${ui.talk.length ? `<ul class="talk">${ui.talk.map((t, n) => said(t.by, `<b>${name(t.by)}</b>${esc(t.text)}`, n)).join('')}</ul>` : ''}</div>
+        ${duel ? `<p>${name(duel.loser)} lost the duel and is a Jedi, so ${voters().length === 1 ? 'only one person' : `${voters().length} people`} can vote.</p>` : ''}${council()}</div>
         <form class="panel stack" data-form="vote">${!humans().length ? '<p class="soft">You were caught, so you have no vote.</p>' : solo()
-          ? `<fieldset class="choice"><legend>Who do you accuse out loud?</legend>${ballots('accuse', me)}</fieldset><fieldset class="choice"><legend>Who do you vote to convict?</legend>${ballots(`v${me}`, me)}</fieldset><p class="soft">The others hear your accusation before they vote.</p>`
-          : `<p class="lede">Talk it over. Then, on three, everyone points at a suspect or keeps their hands down. Enter the votes.${robots().length ? ' Bots see who you point at before they vote.' : ''}</p>${humans().map((h) => `<fieldset class="choice"><legend>${name(h)} votes for</legend>${ballots(`v${h}`, h)}</fieldset>`).join('')}`}
+          ? `<fieldset class="choice"><legend>Who do you accuse out loud?</legend>${poll('accuse', me)}</fieldset>${mute.length ? '<p class="soft">You lost a duel, so you have no vote. The others still hear your accusation before they cast theirs.</p>' : `<fieldset class="choice"><legend>Who do you vote to convict?</legend>${poll(`v${me}`, me)}</fieldset><p class="soft">The others hear your accusation before they vote.</p>`}`
+          : `<p class="lede">Talk it over. Then, on three, everyone points at a suspect or keeps their hands down. Enter the votes.${robots().length ? ' Bots see who you point at before they vote.' : ''}</p>${mute.length ? `<p class="soft">${list(mute.map(name))} lost a duel and cannot vote.</p>` : ''}${able.map((h) => `<fieldset class="choice"><legend>${name(h)} votes for</legend>${poll(`v${h}`, h)}</fieldset>`).join('')}`}
         <button class="go" type="submit">Count the votes</button></form>`);
     },
     counting() {
@@ -316,12 +381,14 @@
     },
     // One Sith has been caught, and there is another to find.
     caught() {
-      const { convicted, eased } = latest().vote;
+      const { vote, duel } = latest();
+      const convicted = vote ? vote.convicted : duel.loser;
+      const { eased } = vote || duel;
       const partner = solo() && !isYou(convicted) && game.players[dealt().find(isYou)].isSith;
       const rest = isYou(convicted) ? 'You leave the table, but your fellow Sith plays on. If they win, so do you.'
         : partner ? 'They leave the table, and you are on your own now.' : 'They leave the table, but the other Sith is still sitting at it.';
       return wrap(`<div class="curtain"><div class="role">${face(convicted, 'huge is-sith')}<div class="stack"><h2>${isYou(convicted) ? 'You are' : `${name(convicted)} is`} a Sith</h2>
-        <p class="lede">The Council was right. ${eased ? `The Shadow falls back ${plural(eased, 'step')}. ` : ''}${rest}</p><button class="go" type="button" data-do="next">Start vigil ${game.vigil}</button></div></div></div>`);
+        <p class="lede">${vote ? 'The Council was right.' : `${isYou(convicted) ? 'You' : 'They'} lost the duel, and that is as good as a conviction.`} ${eased ? `The Shadow falls back ${plural(eased, 'step')}. ` : ''}${rest}</p><button class="go" type="button" data-do="next">Start vigil ${game.vigil}</button></div></div>${vote ? '' : ring(duel, true)}</div>`);
     },
     over() {
       const sith = dealt().filter((i) => game.players[i].isSith);
@@ -331,13 +398,14 @@
         convicted: () => `The Council convicted ${name(last.vote.convicted)}, ${game.config.both ? 'the last of the Sith' : 'and was right'}.`,
         wrongConviction: () => `The Council convicted ${name(last.vote.convicted)}, a loyal Jedi.`,
         light: () => 'Every lantern on the bridge is lit, and there is nowhere left in the temple to hide.',
-        shadow: () => 'The Shadow covered the sun before the Council could agree on a name.',
+        duel: () => `${name(last.duel.loser)} lost a duel to ${name(last.duel.loser === last.duel.by ? last.duel.on : last.duel.by)}, and ${game.config.both ? 'was the last of the Sith' : 'was a Sith'}.`,
+        shadow: () => (last.duel ? `${name(last.duel.loser)}, a loyal Jedi, lost a duel, and the Shadow covered the sun.` : 'The Shadow covered the sun before the Council could agree on a name.'),
       }[game.reason]();
       const mine = solo() ? (game.players[dealt().find(isYou)].isSith === !won ? 'You win. ' : 'You lose. ') : '';
       return wrap(`<div class="curtain${won ? '' : ' sith'}"><h2>${mine}The ${won ? 'Jedi hold the temple' : 'Sith take the temple'}</h2><p class="lede">${why} ${sith.length === 1 ? 'The Sith was:' : 'The Sith were:'}</p>
         <div class="culprits">${sith.map((i) => `<div class="who" style="width:9rem">${face(i, 'big is-sith')}<span class="name" style="font-size:1.05rem"><b>${name(i)}</b>${isYou(i) ? ' (you)' : ''}</span></div><div class="played">${game.secrets.filter((v) => v[i]).map((v, k) => `<figure>${art.card(v[i])}<figcaption>Vigil ${k + 1}<span class="sr">: ${CARD_NAME[v[i]]}</span></figcaption></figure>`).join('')}</div>`).join('')}</div>
         <button class="go" type="button" data-do="again">Play again with this table</button></div>
-        ${ui.gain ? gained(ui.gain) : ''}${last.vote ? `<div class="panel stack"><h3>The final vote</h3>${votes()}</div>` : ''}<div class="panel"><p>The record now shows who really sabotaged, and when.</p></div>`);
+        ${ui.gain ? gained(ui.gain) : ''}${last.vote ? `<div class="panel stack"><h3>The final vote</h3>${votes()}</div>` : last.duel ? `<div class="panel stack"><h3>The last duel</h3>${ring(last.duel, true)}</div>` : ''}<div class="panel"><p>The record now shows who really sabotaged, and when.</p></div>`);
     },
   };
 
@@ -383,7 +451,7 @@
     const tile = (value, label) => `<div class="tile"><b>${value}</b><span>${label}</span></div>`;
     const row = (label, kind, x) => `<tr><th scope="row">${label}</th><td>${x.played}</td><td>${x.won}</td><td>${rate(x)}</td><td>${meter(pct(x.won, x.played), x.played ? `Won ${pct(x.won, x.played)}%` : 'No games yet', kind)}</td></tr>`;
     const fact = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
-    const ENDS = { convicted: 'Sith convicted', light: 'Light track filled', wrongConviction: 'Loyal Jedi convicted', shadow: 'Shadow track filled' };
+    const ENDS = { convicted: 'Sith convicted', duel: 'Sith beaten in a duel', light: 'Light track filled', wrongConviction: 'Loyal Jedi convicted', shadow: 'Shadow track filled' };
     // On a phone only the picture and name show, and tapping one puts the rest in the bar below.
     const medal = (m) => `<li class="${player.medals[m.id] ? 'won' : 'locked'}">${medalFace(m)}${medalWords(m)}<button type="button" class="tap" data-do="medal" data-id="${m.id}" aria-pressed="false" aria-label="${m.name}, ${player.medals[m.id] ? 'earned' : 'not earned yet'}"></button></li>`;
     const titles = profile.TITLES.map(([level, title], k) => `<li class="${k <= r.rank ? 'won' : 'locked'}"${k === r.rank ? ' aria-current="true"' : ''}>${art.rank(k)}<b>${title}</b><span class="soft">Level&nbsp;${level}</span></li>`).join('');
@@ -397,7 +465,7 @@
         <tbody>${row('As a Jedi', '', s.jedi)}${row('As a Sith', 'rose', s.sith)}</tbody><tbody>${s.sizes.map((x) => row(`${x.players} players`, 'plainly', x)).join('')}</tbody></table></div>
       <h3>Cards you have played</h3><ul class="tallies">${profile.CARDS.map((k) => `<li>${art.card(k)}<b>${s.cards[k]}</b><span class="sr">${CARD_NAME[k]}</span></li>`).join('')}</ul>
       <h3>How your games ended</h3><dl class="facts">${Object.keys(ENDS).map((k) => fact(ENDS[k], s.reasons[k])).join('')}</dl>
-      <h3>Along the way</h3><dl class="facts">${fact('Votes that named a Sith, as a Jedi', `${s.hits} of ${s.jediVotes}`)}${fact('Wards that held', s.wards)}${fact('Beacons that lit a chamber', s.beacons)}${fact('Searches that found sabotage', s.finds)}${fact('Searchers fooled by your Veil', s.fooled)}${fact('Vigils kept', s.vigils)}${fact('Quickest win', s.quickest ? plural(s.quickest, 'vigil') : '&ndash;')}${fact('Longest game', s.longest ? plural(s.longest, 'vigil') : '&ndash;')}</dl>
+      <h3>Along the way</h3><dl class="facts">${fact('Votes that named a Sith, as a Jedi', `${s.hits} of ${s.jediVotes}`)}${fact('Wards that held', s.wards)}${fact('Beacons that lit a chamber', s.beacons)}${fact('Searches that found sabotage', s.finds)}${fact('Searchers fooled by your Veil', s.fooled)}${fact('Duels won', `${s.bested} of ${s.duels}`)}${fact('Vigils kept', s.vigils)}${fact('Quickest win', s.quickest ? plural(s.quickest, 'vigil') : '&ndash;')}${fact('Longest game', s.longest ? plural(s.longest, 'vigil') : '&ndash;')}</dl>
       <h3>Achievements: ${Object.keys(player.medals).length} of ${profile.MEDALS.length}</h3><div class="cabinet"><ul class="medals">${profile.MEDALS.map(medal).join('')}</ul><div class="medal-info" aria-live="polite"><p class="soft">Tap a medal to see how to earn it.</p></div></div>
       ${recent.length ? `<h3>Latest games</h3><div class="scroll"><table class="scores"><thead><tr><th scope="col">Date</th><th scope="col">Side</th><th scope="col">Result</th><th scope="col">Players</th><th scope="col">Vigils</th><th scope="col">XP</th></tr></thead><tbody>${recent.map((g) => `<tr><th scope="row">${day(g.at)}</th><td>${g.side === 'jedi' ? 'Jedi' : 'Sith'}</td><td>${g.won ? '<b>Won</b>' : 'Lost'}</td><td>${g.players}</td><td>${g.vigils}</td><td>${g.xp}</td></tr>`).join('')}</tbody></table></div>` : ''}
       <div class="row ends"><p class="soft">Kept in this browser only. Clearing its site data erases them.</p>${player.games.length ? '<button type="button" class="plain" data-do="erase">Erase my records</button>' : ''}</div>`;
@@ -416,6 +484,8 @@
       <p class="soft">${engine.SETUPS[setup.count].sith === 1 ? 'One Sith hides at this table.' : 'Two Sith hide at this table, and they know each other.'}</p>
       ${engine.SETUPS[setup.count].sith > 1 ? `<fieldset class="choice"><legend>The Jedi must convict</legend><div class="chips">${radio('hunt', 'one', 'Either Sith')}${radio('hunt', 'both', 'Both Sith')}</div></fieldset>
       <p class="soft">${setup.hunt === 'both' ? `A longer game. The first Sith caught leaves the table, the Shadow falls back ${engine.BOTH.relief} steps, and the other plays on.` : 'One conviction ends the game, right or wrong.'}</p>` : ''}
+      <fieldset class="choice"><legend>Duels</legend><div class="chips">${radio('duels', 'on', 'On')}${radio('duels', 'off', 'Off')}</div></fieldset>
+      <p class="soft">${setup.duels === 'on' ? 'Before each vote, one player can challenge another. The loser has to show their role.' : 'The Council settles everything with a vote.'}</p>
       <fieldset class="choice"><legend>Room powers</legend><div class="chips">${radio('powers', 'on', 'On')}${radio('powers', 'off', 'Off')}</div></fieldset>
       <p class="soft">${setup.powers === 'on' ? 'Every room bends one rule, and says which. The temple picks new rooms each game.' : 'The temple picks new rooms each game, and they all play the same.'}</p>
       ${setup.mode === 'solo' ? `<div class="field"><label for="you">Your Jedi's name this game</label><div class="with-dice"><input type="text" id="you" name="you" maxlength="18" value="${esc(setup.you)}" placeholder="${CAST[0]}"><button class="plain dice" type="button" data-do="name" data-field="you">${DICE} Random name</button></div></div>` : `<div class="seatlist">${Array.from({ length: setup.count }, (_, i) => seat(i)).join('')}</div>${mine}`}
@@ -433,6 +503,9 @@
       <li><b>Report.</b> Searchers say whether the card they saw was clean or sabotage. Jedi tell the truth. Sith may lie.</li>
       <li><b>Tribunal.</b> From the second vigil on, argue and then vote. If more than half the table names one person, they are convicted and the game ends.</li></ol>
       <h3>Hunting both Sith</h3><p>With 7 or 8 players you can choose a longer game, where the Jedi must convict both Sith. The first one caught shows their role and leaves the table, and the Shadow falls back ${engine.BOTH.relief} steps. Everyone else plays on in smaller chambers. Convicting a Jedi still loses the game at once. The Shadow track is one step longer, and the Light track still wins.</p>
+      <h3>Duels</h3><p>If you turn duels on, one player can challenge another before each vote. Nobody can refuse. Both choose three moves in secret, and the moves meet one pair at a time:</p>
+      <ul>${engine.MOVES.map((m) => `<li>${MOVE_LINE[m]}</li>`).join('')}</ul>
+      <p>Whoever wins more of the three wins the duel. If it is level, both choose three more. ${STAKES}</p>
       <h3>Cards anyone can play</h3><div class="cardlist">${['light', ...engine.SHARED].map(entry).join('')}</div>
       <p>Search, Ward and Beacon are spent once you play them, and come back when you are Warden. Search is played in the open, so everyone knows who still holds one. A second Beacon in the same chamber adds nothing.</p>
       <h3>Cards only a Sith can play</h3><div class="cardlist">${['dark', ...engine.SITH_ONLY].map(entry).join('')}</div>
@@ -448,7 +521,7 @@
   function draw(fresh) {
     app.dataset.fresh = fresh || '';
     if (game) {
-      const secret = ['roles', 'act', 'search'].includes(ui.step);
+      const secret = ['roles', 'act', 'search', 'pick'].includes(ui.step);
       if (secret && !solo() && !ui.open) {
         const i = ui.queue[0];
         app.innerHTML = `<div class="curtain"><div class="role">${face(i, 'huge')}<div class="stack"><h2>Pass the device to ${name(i)}</h2><p class="lede">Everyone else, look away.</p><button class="go" type="button" data-do="open">I am ${name(i)}</button></div></div></div>`;
@@ -469,19 +542,25 @@
     if (calm.matches) {
       if (step === 'counting') { afterCount(); return; }
       if (step === 'verdict') { afterVerdict(); return; }
+      if (step === 'duel') { afterClash(); return; }
+      if (step === 'unmask') { afterUnmask(); return; }
     }
     if (step === 'reveal') {
       ui.revealed = calm.matches;
       if (ui.revealed) { ui.shown = { light: game.light, shadow: game.shadow }; soundVigil(); }
     }
     if (step === 'caught') { ui.shown.shadow = game.shadow; sound.play('kindle'); }
+    if (step === 'challenged') sound.play('clash');
+    if (step === 'yielded') { ui.shown.shadow = game.shadow; sound.play('dark'); }
     if (step === 'over') sound.play(game.winner === 'jedi' ? 'dawn' : 'dusk');
     draw('1');
     window.scrollTo(0, 0);
     focusTop();
     if (step === 'reveal' && !ui.revealed) playReveal();
     if (step === 'counting') playCount();
-    if (step === 'verdict') playVerdict();
+    if (step === 'verdict') playVerdict(afterVerdict);
+    if (step === 'duel') playDuel();
+    if (step === 'unmask') playVerdict(afterUnmask);
     if (step === 'over') playGain();
   }
 
@@ -601,7 +680,38 @@
   const afterCount = () => turnTo(latest().vote.convicted === null ? 'counted' : 'verdict');
   const afterVerdict = () => turnTo(game.phase === 'over' ? 'over' : 'caught');
 
-  async function playVerdict() {
+  // Turn over one pair of moves at a time and keep the score.
+  async function playDuel() {
+    const mine = run;
+    const { by, on, sets } = bout();
+    const set = sets[sets.length - 1];
+    const rows = [...app.querySelectorAll('.bout li')];
+    const points = [...app.querySelectorAll('.points')];
+    await pause(1000);
+    for (let k = 0; k < set.length; k++) {
+      if (mine !== run) return;
+      const [a, b] = set[k];
+      const won = engine.clash(a, b);
+      rows[k].classList.add('up');
+      sound.play('clash');
+      await pause(420);
+      if (mine !== run) return;
+      rows[k].classList.add(CLASH[won]);
+      $('.call').innerHTML = won ? `${MOVE_LINE[won > 0 ? a : b]} The point goes to <b>${name(won > 0 ? by : on)}</b>.` : `Both chose ${MOVE_NAME[a]}. No point.`;
+      if (won) {
+        const score = points[won > 0 ? 0 : 1];
+        score.textContent = Number(score.textContent) + 1;
+        fx.burst(rows[k].children[won > 0 ? 0 : 1], 'light');
+      }
+      await pause(1500);
+    }
+    if (mine === run) afterClash();
+  }
+  const afterClash = () => { if (game.duel) toMoves(); else turnTo('unmask'); };
+  const afterUnmask = () => turnTo(!bout().wasSith ? 'yielded' : game.phase === 'over' ? 'over' : 'caught');
+
+  // Three heartbeats before a role is turned over.
+  async function playVerdict(then) {
     const mine = run;
     await pause(200);
     for (let beat = 0; beat < 3; beat++) {
@@ -609,7 +719,7 @@
       sound.play('heart');
       await pause(800);
     }
-    if (mine === run) afterVerdict();
+    if (mine === run) then();
   }
 
   // Let the ending land first, then mark a new title or achievement.
@@ -631,8 +741,8 @@
   // `me` is the seat this game is recorded for, or null for nobody.
   function begin(names, isHuman, me) {
     const rng = engine.makeRng((Math.random() * 2 ** 32) >>> 0);
-    game = engine.createGame({ names, humans: isHuman, rng, config: { powers: setup.powers === 'on', both: setup.hunt === 'both' } });
-    ui = { me, recorded: false, gain: null, step: 'roles', queue: [], open: false, turned: false, revealed: true, shown: { light: 0, shadow: 0 }, draft: [], room: 0, talk: [], form: {}, marks: names.map(() => 0), minds: names.map(() => bots.createMind(names.length, rng)), rng };
+    game = engine.createGame({ names, humans: isHuman, rng, config: { powers: setup.powers === 'on', both: setup.hunt === 'both', duels: setup.duels === 'on' } });
+    ui = { me, recorded: false, gain: null, step: 'roles', queue: [], open: false, turned: false, revealed: true, shown: { light: 0, shadow: 0 }, draft: [], room: 0, talk: [], form: {}, moves: [], waiting: [], marks: names.map(() => 0), minds: names.map(() => bots.createMind(names.length, rng)), rng };
     ui.queue = humans();
     sound.play('card');
     turnTo();
@@ -677,16 +787,38 @@
       if (said.target !== null) engine.accuse(game, by, said.target);
       ui.talk.push({ by, text: said.text });
     });
-    turnTo('tribunal');
+    // The Warden can ask for a duel first, and then everyone in turn. Bots seated before the first person ask before they do.
+    const order = engine.canDuel(game) ? engine.challengers(game) : [];
+    const person = order.findIndex((i) => game.players[i].human);
+    ui.waiting = person < 0 ? [] : order.slice(person).filter((i) => !game.players[i].human);
+    if (dare(person < 0 ? order : order.slice(0, person))) return;
+    turnTo(person < 0 ? 'tribunal' : 'offer');
+  }
+  // Lets each of these bots ask for a duel. Returns whether one of them did.
+  function dare(seats) {
+    let on = null;
+    const by = seats.find((i) => { on = bots.chooseChallenge(view(i), ui.minds[i], ui.rng); return on !== null; });
+    if (by === undefined) return false;
+    engine.challenge(game, by, on);
+    turnTo('challenged');
+    return true;
+  }
+  // The person making the challenge on the form, and whether the form is complete.
+  const challenger = () => (judges().length === 1 ? judges()[0] : ui.form.by === undefined ? null : Number(ui.form.by));
+  const daring = () => challenger() !== null && ui.form.on !== undefined;
+  function toMoves() {
+    const pair = [game.duel.by, game.duel.on];
+    ui.moves = [];
+    ui.queue = pair.filter((i) => game.players[i].human);
+    pair.filter((i) => !game.players[i].human).forEach((i) => engine.stance(game, i, bots.chooseMoves(ui.rng)));
+    turnTo(ui.queue.length ? 'pick' : 'duel');
   }
   function countVotes() {
     const pick = (field) => (ui.form[field] === undefined || ui.form[field] === '' ? null : Number(ui.form[field]));
     const cast = {};
-    humans().forEach((h) => {
-      cast[h] = pick(`v${h}`);
-      engine.accuse(game, h, solo() ? pick('accuse') : cast[h]);
-    });
-    robots().forEach((i) => { cast[i] = bots.chooseVote(view(i), ui.minds[i], ui.rng); });
+    judges().forEach((h) => { cast[h] = pick(`v${h}`); });
+    humans().forEach((h) => engine.accuse(game, h, solo() ? pick('accuse') : h in cast ? cast[h] : null));
+    robots().filter((i) => engine.jury(game).includes(i)).forEach((i) => { cast[i] = bots.chooseVote(view(i), ui.minds[i], ui.rng); });
     engine.vote(game, cast);
     turnTo('counting');
   }
@@ -724,7 +856,7 @@
     again: () => begin(game.players.map((p) => p.name), game.players.map((p) => p.human), ui.me),
     open: () => { ui.open = true; draw('1'); focusTop(); },
     turn: () => { ui.turned = true; draw('turn'); focusTop(); },
-    skip: () => ({ reveal: () => { soundVigil(); finishReveal(); }, counting: afterCount, verdict: afterVerdict })[ui.step](),
+    skip: () => ({ reveal: () => { soundVigil(); finishReveal(); }, counting: afterCount, verdict: afterVerdict, duel: afterClash, unmask: afterUnmask })[ui.step](),
     'role-ok': () => { ui.queue.shift(); if (ui.queue.length) turnTo(); else toAssign(); },
     seat: (d) => {
       const has = (k) => ui.draft[k].length < game.config.sizes[k];
@@ -761,6 +893,20 @@
       else toTribunal();
     },
     next: toAssign,
+    'no-duel': () => { if (!dare(ui.waiting)) turnTo('tribunal'); },
+    fight: toMoves,
+    move: (d) => {
+      ui.moves.push(d.move);
+      draw();
+      $(ui.moves.length < engine.DUEL.throws ? `[data-move=${d.move}]` : '[data-do=moves-ok]').focus({ preventScroll: true });
+    },
+    unmove: (d) => { ui.moves.splice(Number(d.i), 1); draw(); $('.move').focus({ preventScroll: true }); },
+    'moves-ok': () => {
+      engine.stance(game, ui.queue.shift(), ui.moves);
+      ui.moves = [];
+      turnTo(ui.queue.length ? 'pick' : 'duel');
+    },
+    'yield-ok': () => { if (game.phase === 'over') turnTo('over'); else toTribunal(); },
     name: (d) => {
       const form = $('[data-form=start]');
       const taken = [...form.querySelectorAll('input[type=text]')].map((x) => x.value);
@@ -789,8 +935,14 @@
     if (!f) return;
     const { name: field, value } = e.target;
     if (f.dataset.form === 'vote') ui.form[field] = value;
+    else if (f.dataset.form === 'challenge') {
+      ui.form[field] = value;
+      if (ui.form.on === ui.form.by) delete ui.form.on;
+      draw();
+      $(`[name=${field}]:checked`).focus({ preventScroll: true });
+    }
     else if (field === 'player') rename(value);
-    else if (['mode', 'count', 'powers', 'hunt'].includes(field)) {
+    else if (['mode', 'count', 'powers', 'hunt', 'duels'].includes(field)) {
       keepNames(f);
       setup[field] = field === 'count' ? Number(value) : value;
       draw();
@@ -817,6 +969,7 @@
   document.addEventListener('submit', (e) => {
     e.preventDefault();
     if (e.target.dataset.form === 'vote') { countVotes(); return; }
+    if (e.target.dataset.form === 'challenge') { engine.challenge(game, challenger(), Number(ui.form.on)); toMoves(); return; }
     if (e.target.dataset.form === 'player') { e.target.elements.player.blur(); return; } // leaving the field saves it
     keepNames(e.target);
     const seats = setup.seats.slice(0, setup.count);
