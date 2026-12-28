@@ -5,18 +5,21 @@
  *   node tools/simulate.js [games per table size] rooms     what each room power does to the odds
  *   node tools/simulate.js [games per table size] both      what changes when the Jedi must convict both Sith
  *   node tools/simulate.js [games per table size] duels     what changes when one duel is allowed before each vote
+ *   node tools/simulate.js [games per table size] cast      how each character does on either side
  */
 'use strict';
 const os = require('os');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const engine = require('../js/engine.js');
 const bots = require('../js/bots.js');
+const cast = require('../js/cast.js');
 
 // `habits` can override how Jedi or Sith bots pick cards, to test one-note strategies.
 function playGame(n, seed, config, habits) {
   const rng = engine.makeRng(seed);
   const s = engine.createGame({ names: Array.from({ length: n }, (_, i) => 'P' + i), rng, config });
-  const minds = s.players.map(() => bots.createMind(n, rng));
+  s.people = cast.draw(n, rng);
+  const minds = s.people.map((p) => bots.createMind(n, rng, p));
   const h = habits || {};
   s.choices = []; // how many different cards each player could have played, vigil by vigil
   while (s.phase !== 'over') {
@@ -55,7 +58,7 @@ function playGame(n, seed, config, habits) {
 }
 
 function batch(n, games, config, habits, from) {
-  const out = { jedi: 0, vigils: 0, convicted: 0, light: 0, wrongConviction: 0, shadow: 0, duel: 0, duels: 0, turns: { jedi: 0, sith: 0 }, plays: { jedi: {}, sith: {} }, stuck: 0, first: 0, rooms: {} };
+  const out = { jedi: 0, vigils: 0, convicted: 0, light: 0, wrongConviction: 0, shadow: 0, duel: 0, duels: 0, turns: { jedi: 0, sith: 0 }, plays: { jedi: {}, sith: {} }, stuck: 0, first: 0, tribunals: 0, silent: 0, rooms: {}, cast: {} };
   for (let g = from || 0; g < (from || 0) + games; g++) {
     const s = playGame(n, 1000003 * n + g, config, habits);
     if (s.winner === 'jedi') out.jedi++;
@@ -63,6 +66,16 @@ function batch(n, games, config, habits, from) {
     out.vigils += s.vigil;
     if (s.vigil === 1) out.first++;
     out.duels += s.history.filter((v) => v.duel).length;
+    const held = s.history.filter((v) => v.vote).length;
+    out.tribunals += held;
+    if (!held) out.silent++; // over before anybody could vote
+    s.people.forEach(({ id }, i) => {
+      const c = (out.cast[id] = out.cast[id] || { jedi: 0, jediWon: 0, framed: 0, sith: 0, sithWon: 0 });
+      const side = s.players[i].isSith ? 'sith' : 'jedi';
+      c[side]++;
+      if (s.winner === side) c[`${side}Won`]++;
+      if (s.reason === 'wrongConviction' && s.history[s.history.length - 1].vote.convicted === i) c.framed++;
+    });
     s.rooms.forEach(({ id }) => {
       const r = (out.rooms[id] = out.rooms[id] || { games: 0, won: 0, jedi: {}, sith: {} });
       r.games++;
@@ -83,7 +96,7 @@ function batch(n, games, config, habits, from) {
 
 const pct = (x, t) => ((100 * x) / t).toFixed(1).padStart(5) + '%';
 function row(label, r, games) {
-  return `${label.padEnd(26)} ${pct(r.jedi, games)}  ${(r.vigils / games).toFixed(1).padStart(5)}  ${pct(r.convicted, games)}  ${pct(r.light, games)}  |  ${pct(r.wrongConviction, games)}  ${pct(r.shadow, games)}`;
+  return `${label.padEnd(26)} ${pct(r.jedi, games)}  ${(r.vigils / games).toFixed(1).padStart(5)}  ${pct(r.convicted, games)}  ${pct(r.light, games)}  |  ${pct(r.wrongConviction, games)}  ${pct(r.shadow, games)}  |  ${(r.tribunals / games).toFixed(1).padStart(9)}  ${pct(r.silent, games)}`;
 }
 const CARDS = ['light', 'search', 'ward', 'beacon', 'dark', 'veil', 'eclipse'];
 // How often each card is played, and how often a Jedi has nothing but Light in hand.
@@ -92,7 +105,7 @@ function plays(label, r) {
     .map((k) => `${k} ${pct(r.plays[side][k], r.turns[side]).trim()}`).join(', ');
   return `${label}: no choice ${pct(r.stuck, r.turns.jedi).trim()}\n  Jedi: ${share('jedi')}\n  Sith: ${share('sith')}`;
 }
-const HEAD = `${''.padEnd(26)}  Jedi  vigils  caught   light  |   framed  shadow`;
+const HEAD = `${''.padEnd(26)}  Jedi  vigils  caught   light  |   framed  shadow  |  tribunals  no vote`;
 
 // One-note strategies, to check that no single habit beats thinking, and that every card earns its place.
 const eager = (card, otherwise) => (v) => (v.hand.includes(card) ? card : otherwise);
@@ -187,6 +200,20 @@ async function duelReport(games) {
   });
 }
 
+// How often each character wins on either side, and how often the Council convicts them by mistake.
+async function castReport(games) {
+  const PARTS = 2;
+  const each = Math.ceil(games / PARTS);
+  const jobs = [5, 6, 7, 8].flatMap((n) => Array.from({ length: PARTS }, (_, p) => ({ n, games: each, from: p * each, config: { powers: true } })));
+  const all = merge(await runJobs(jobs));
+  console.log(`${each * PARTS} bot-only games per table size, room powers on, all sizes together\n`);
+  console.log(`${''.padEnd(18)}Won as a Jedi  Won as a Sith  Framed as a Jedi`);
+  cast.PEOPLE.forEach(({ id, name }) => {
+    const c = all.cast[id];
+    console.log(`${name.padEnd(18)}${pct(c.jediWon, c.jedi).padStart(13)}  ${pct(c.sithWon, c.sith).padStart(13)}  ${pct(c.framed, c.jedi).padStart(16)}`);
+  });
+}
+
 if (!isMainThread && workerData === 'simulate') {
   parentPort.on('message', ([i, j]) => {
     if (j.patience) Object.assign(bots.PATIENCE, j.patience);
@@ -203,6 +230,8 @@ if (!isMainThread && workerData === 'simulate') {
   bothReport(Number(process.argv[2]) || 3000);
 } else if (require.main === module && process.argv[3] === 'duels') {
   duelReport(Number(process.argv[2]) || 3000);
+} else if (require.main === module && process.argv[3] === 'cast') {
+  castReport(Number(process.argv[2]) || 3000);
 } else if (require.main === module) {
   const games = Number(process.argv[2]) || 2000;
   const jobs = [5, 6, 7, 8].map((n) => ({ label: `${n} players`, n, games }));

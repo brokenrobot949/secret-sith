@@ -28,8 +28,8 @@ In the first version a Jedi held only Light and Search. In play that felt flat, 
 
 | Jedi turns | Light and Search only | With Ward and Beacon |
 |---|---|---|
-| With no choice at all | 22 to 37% | 1 to 12% |
-| Spent playing Light | 69 to 79% | 28 to 34% |
+| With no choice at all | 22 to 37% | 6 to 11% |
+| Spent playing Light | 69 to 79% | 29 to 35% |
 
 Beacon took several tries. As a gamble that kindled a chamber twice but backfired on a Dark, it was either a trap or a way to win on the first night if everyone played it at once. The version that worked is the simplest: it kindles a chamber alone.
 
@@ -41,10 +41,10 @@ From `node tools/simulate.js 4000`, which plays 4,000 bot-only games per row wit
 
 | Players | Jedi win | Average vigils | Sith convicted | Light filled | Jedi framed | Shadow filled |
 |---|---|---|---|---|---|---|
-| 5 | 68.3% | 5.0 | 50.9% | 17.4% | 11.0% | 20.7% |
-| 6 | 62.8% | 3.0 | 16.9% | 45.9% | 9.5% | 27.7% |
-| 7 | 62.6% | 4.2 | 55.5% | 7.1% | 21.9% | 15.4% |
-| 8 | 64.3% | 4.3 | 55.9% | 8.5% | 18.6% | 17.0% |
+| 5 | 67.8% | 5.0 | 49.8% | 18.0% | 11.9% | 20.3% |
+| 6 | 62.5% | 4.2 | 34.1% | 28.4% | 11.2% | 26.4% |
+| 7 | 64.7% | 4.2 | 57.1% | 7.6% | 19.3% | 16.0% |
+| 8 | 64.6% | 4.3 | 54.7% | 9.9% | 16.6% | 18.8% |
 
 The Jedi are favoured on purpose. The bots weigh evidence more consistently than people do, so I expect human Jedi to win less often than this. That is a guess until more people have played it.
 
@@ -52,17 +52,30 @@ Simple habits should not beat judgement, and leaving a card out should not help.
 
 | Habit | 6 players | 8 players |
 |---|---|---|
-| Normal play | 62.8% | 64.3% |
-| Sith always sabotage | 84.5% | 99.1% |
-| Sith never sabotage | 84.8% | 98.5% |
-| Sith never play Veil | 63.0% | 68.9% |
-| Sith never play Eclipse | 68.2% | 68.8% |
-| Sith play Eclipse at once | 69.6% | 87.1% |
-| Jedi only play Light | 48.8% | 22.5% |
-| Jedi never play Search | 63.1% | 32.4% |
-| Jedi never play Ward | 53.9% | 52.4% |
-| Jedi never play Beacon | 51.8% | 62.1% |
-| Jedi play Beacon whenever they can | 57.6% | 62.0% |
+| Normal play | 62.5% | 64.6% |
+| Sith always sabotage | 97.0% | 98.7% |
+| Sith never sabotage | 79.0% | 98.0% |
+| Sith never play Veil | 64.3% | 70.3% |
+| Sith never play Eclipse | 68.7% | 70.0% |
+| Sith play Eclipse at once | 77.4% | 87.6% |
+| Jedi only play Light | 46.8% | 21.7% |
+| Jedi never play Search | 62.1% | 31.7% |
+| Jedi never play Ward | 50.9% | 50.2% |
+| Jedi never play Beacon | 56.1% | 63.0% |
+| Jedi play Beacon whenever they can | 57.7% | 60.2% |
+
+### Why 6 players need longer tracks
+
+Three chambers fill the tracks faster than two do. With 5 steps on each, a 6-player game was over in about three vigils, and one in eight ended before anybody had voted. Longer tracks fixed that without moving the odds much. From 2,500 bot games per row:
+
+| Light and Shadow | Room powers | Jedi win | Average vigils | Tribunals | Ended without a vote |
+|---|---|---|---|---|---|
+| 5 and 5, before | off | 62.9% | 3.1 | 1.3 | 11.7% |
+| 5 and 5, before | on | 64.8% | 2.9 | 1.2 | 15.0% |
+| **7 and 6, now** | off | 63.6% | 4.2 | 2.7 | 0.0% |
+| **7 and 6, now** | on | 66.1% | 3.9 | 2.4 | 0.3% |
+
+The Council also matters more now. It convicts the Sith in 34% of games, up from 17%, and the Light track decides fewer.
 
 ## Rooms and their powers
 
@@ -72,21 +85,21 @@ This is how often the Jedi win, from `node tools/simulate.js 12000 rooms`. Each 
 
 | | Power | 5 players | 6 players | 7 players | 8 players |
 |---|---|---|---|---|---|
-| **Powers off** | | 68.1% | 62.9% | 64.0% | 65.0% |
-| **Powers on, all games** | | 66.2% | 63.8% | 67.7% | 68.5% |
-| Lantern Stair | one Light kindles it | 71.6% | 66.1% | 68.8% | 69.1% |
-| Still Pool | the omen is set apart | 64.1% | 60.8% | 65.8% | 66.0% |
-| Long Archive | Search is not spent | 67.4% | 63.3% | 73.6% | 73.5% |
-| Sunken Crypt | Dark counts double, Shadow track +1 | 52.0% | 58.0% | 56.0% | 55.9% |
-| Shield Hall | a Ward is also a Light | 71.5% | 70.9% | 70.7% | 69.6% |
-| Signal Tower | a Beacon works through a Dark | 68.8% | 69.2% | 72.1% | 77.4% |
-| Moon Forge | gives back Ward and Beacon | 74.4% | 65.0% | 74.2% | 76.9% |
-| Wind Gallery | two omens | 61.4% | 57.2% | 63.9% | 65.1% |
-| Echo Chamber | no lying about a Search | 64.4% | 64.0% | 64.3% | 63.9% |
+| **Powers off** | | 66.3% | 62.2% | 64.7% | 65.0% |
+| **Powers on, all games** | | 64.5% | 62.9% | 67.3% | 69.4% |
+| Lantern Stair | one Light kindles it | 69.0% | 65.8% | 68.2% | 70.8% |
+| Still Pool | the omen is set apart | 64.3% | 59.8% | 66.1% | 68.3% |
+| Long Archive | Search is not spent | 64.6% | 62.3% | 72.2% | 73.7% |
+| Sunken Crypt | Dark counts double, Shadow track +1 | 52.0% | 57.5% | 55.5% | 56.4% |
+| Shield Hall | a Ward is also a Light | 71.2% | 68.3% | 69.5% | 71.1% |
+| Signal Tower | a Beacon works through a Dark | 66.7% | 66.9% | 72.6% | 75.2% |
+| Moon Forge | gives back Ward and Beacon | 72.3% | 65.9% | 72.9% | 76.5% |
+| Wind Gallery | two omens | 57.6% | 57.4% | 63.4% | 66.7% |
+| Echo Chamber | no lying about a Search | 62.8% | 62.1% | 64.8% | 66.2% |
 
 What the simulator changed:
 
-- **The Sunken Crypt needed a longer Shadow track.** Counting Dark double and nothing else, the Jedi won only 45 to 51% of the games that drew it, which is 13 to 23 points below a game without powers. Asking for one more step of Shadow brings that gap down to 5 to 16.
+- **The Sunken Crypt needed a longer Shadow track.** Counting Dark double and nothing else, the Jedi won only 45 to 51% of the games that drew it, which is 13 to 23 points below a game without powers. Asking for one more step of Shadow brings that gap down to 5 to 14.
 - **The double has to cover the omen too.** If only played Dark cards counted double, the track would show which Dark came from a person, and there would be nothing left to argue about.
 - **The Moon Forge gives back Ward and Beacon, but not Search.** With Search included, the Jedi won about 79% of the games that drew it with 7 or 8 players.
 - **The Long Archive keeps your Search, and does not give you a second look.** With 6 players every chamber is a pair, so a second look would have nobody left to look at.
@@ -112,10 +125,10 @@ This is where it ended up, from `node tools/simulate.js 4000 both`:
 
 | | Jedi win | Average vigils | Sith convicted | Light filled | Jedi framed | Shadow filled |
 |---|---|---|---|---|---|---|
-| 7 players, powers off | 63.3% | 5.9 | 21.4% | 42.0% | 20.6% | 16.1% |
-| 7 players, powers on | 64.7% | 5.4 | 21.8% | 42.9% | 19.3% | 16.0% |
-| 8 players, powers off | 65.5% | 5.8 | 21.3% | 44.3% | 19.1% | 15.3% |
-| 8 players, powers on | 68.5% | 5.4 | 22.4% | 46.0% | 18.9% | 12.6% |
+| 7 players, powers off | 63.8% | 5.9 | 20.2% | 43.5% | 18.9% | 17.4% |
+| 7 players, powers on | 66.2% | 5.4 | 21.4% | 44.8% | 18.1% | 15.7% |
+| 8 players, powers off | 66.8% | 5.8 | 19.6% | 47.2% | 16.3% | 16.9% |
+| 8 players, powers on | 69.2% | 5.3 | 21.2% | 47.9% | 16.9% | 13.9% |
 
 Two things to know about it:
 
@@ -147,16 +160,17 @@ This is where it ended up, from `node tools/simulate.js 4000 duels`, with room p
 
 | | Jedi win without duels | Jedi win with duels | Duels a game | Sith convicted | Sith beaten in a duel | Light filled | Jedi framed | Shadow filled |
 |---|---|---|---|---|---|---|---|---|
-| 5 players | 66.2% | 64.7% | 0.77 | 29.6% | 24.3% | 10.8% | 10.9% | 24.4% |
-| 6 players | 63.6% | 59.9% | 0.52 | 15.5% | 12.0% | 32.5% | 19.6% | 20.5% |
-| 7 players | 68.1% | 69.0% | 0.34 | 47.8% | 11.4% | 9.8% | 15.0% | 16.0% |
-| 8 players | 68.5% | 70.5% | 0.31 | 48.1% | 10.0% | 12.4% | 15.3% | 14.1% |
-| 7 players, hunting both | 64.7% | 64.3% | 0.46 | 20.0% | 6.1% | 38.1% | 17.2% | 18.5% |
-| 8 players, hunting both | 68.5% | 67.3% | 0.40 | 19.9% | 4.8% | 42.7% | 17.4% | 15.3% |
+| 5 players | 65.7% | 63.6% | 0.78 | 29.7% | 22.5% | 11.3% | 11.2% | 25.3% |
+| 6 players | 63.1% | 65.7% | 0.54 | 28.4% | 13.4% | 23.8% | 18.4% | 15.8% |
+| 7 players | 68.3% | 68.9% | 0.35 | 47.0% | 11.5% | 10.4% | 13.9% | 17.1% |
+| 8 players | 68.8% | 72.7% | 0.34 | 48.1% | 11.6% | 13.0% | 14.4% | 12.9% |
+| 7 players, hunting both | 66.2% | 65.0% | 0.44 | 19.7% | 6.0% | 39.4% | 15.4% | 19.6% |
+| 8 players, hunting both | 69.2% | 68.0% | 0.43 | 19.6% | 4.7% | 43.8% | 15.1% | 16.9% |
 
 Things to know about it:
 
-- **With 6 players, duels cost the Jedi a few points**, whatever the price. The bots duel there anyway.
+- **Duels move the odds by up to about 4 points**, in either direction. With the old, shorter tracks they cost the Jedi about 4 points at 6 players. They no longer do.
+- **With 5 or 6 players, some games end in a duel before anybody votes**: about 7% and 5%.
 - **An early challenge is almost proof of a Jedi.** A lone Sith who challenges somebody risks the whole game. The bots do not read anything into it. In the prototype, Jedi who did gained up to about 4 points.
 - **A duel is pure luck against a bot**, which picks its moves at random.
 
@@ -176,23 +190,46 @@ The numbers to adjust are at the top of [`js/engine.js`](../js/engine.js). Chang
 
 Each bot considers every possible set of Sith and scores how well it explains the public record. It then blurs the answer with its own hunches and temperament, so bots disagree with each other. A bot only receives what a person in its seat could know, which is what `viewFor()` in the engine is for. A test checks that hidden roles and cards stay out of it.
 
+## The characters
+
+There are 16 characters and never more than 8 seats, so every table is different. Each entry in [`js/cast.js`](../js/cast.js) has three parts:
+
+- **Who they are**: a name, a line of description, and a face with the same id in [`js/art.js`](../js/art.js).
+- **How they play**: how far they trust the evidence, how strong their hunches are, how much the talk sways them, when they are ready to convict or to duel, how boldly they sabotage as a Sith, and which cards they reach for.
+- **How they talk**: their own lines for eight situations. Nobody shares a line, and nobody repeats one in a game until they have used up the others.
+
+Two rules keep this fair:
+
+- **A character says nothing about a role.** Roles are dealt separately. The lines and the changing faces use only what the whole table can already see, so a worried face means that person has been named tonight, by at least two people. It does not mean they are guilty.
+- **The average character plays like the old bots did.** One who jumps early is matched by one who waits, so a random table keeps the same balance. A test checks the averages.
+
+In `node tools/simulate.js 2400 cast`, the Jedi won between 64 and 69% of the games each character played as a Jedi, and the Sith won between 29 and 35% of the games each played as a Sith. The Council wrongly convicted each of them in 2 to 5% of games. Nobody is a strong or weak seat to have at the table.
+
+To add someone, give them an entry in `cast.js` and a face in `art.js`, then run the tests.
+
+## The recap
+
+The end of a game answers "should we have known?" [`js/recap.js`](../js/recap.js) goes back through the public record one vigil at a time and works out how likely each person was to be a Sith. It uses the same reasoning as the bots, with the hunches left out. It then lists what was really going on: sabotage, Sith who lay low, lies about a Search, and Veils that worked.
+
+The percentages come from public evidence only. A test swaps every role and checks that they do not change. If nobody stood out by the end, the recap says so.
+
 ## Experience and achievements
 
-Titles should come early and then slow down. The first game often makes you a Padawan, and Grand Master takes a little over a hundred. These are the middle results from 60 simulated players, each a bot in seat 1:
+Titles should come early and then slow down. The first game often makes you a Padawan, and Grand Master takes a little over a hundred. These are the middle results from 40 simulated players, each a bot in seat 1:
 
 | Games finished | Level | Title | Achievements |
 |---|---|---|---|
 | 1 | 2 | Padawan | 3 |
 | 5 | 4 | Padawan | 6 |
-| 10 | 6 | Knight | 11 |
+| 10 | 6 | Knight | 10 |
 | 25 | 10 | Master | 17 |
-| 50 | 14 | Master | 22 |
+| 50 | 14 | Master | 21 |
 | 100 | 19 | Council Master | 23 |
 | 150 | 23 | Grand Master | 24 |
 
 A win as a Sith pays more than a win as a Jedi, because the Sith win less often. A loss still pays a little. The small bonuses go to playing well (a Ward that held, a vote that named a Sith) and never to just playing a card, so there is no reason to waste one. A Sith gets no bonus for Jedi work, such as voting for a fellow Sith.
 
-Achievements are worked out from the list of finished games, so a new one added to `MEDALS` in [`js/profile.js`](../js/profile.js) is also given for games already played. In the simulation every one of the 25 was earned by somebody within 150 games. The two hardest, Clean Hands and Sharp Eyes, were still missing for about a third of the players.
+Achievements are worked out from the list of finished games, so a new one added to `MEDALS` in [`js/profile.js`](../js/profile.js) is also given for games already played. In the simulation every one of the 25 was earned by somebody within 150 games. The two hardest were Sharp Eyes, still missing for about a third of the players, and Clean Hands, missing for a fifth.
 
 Only finished games count. When people share a device, the start screen asks whose records the game is for, because the browser holds one player.
 
@@ -201,6 +238,12 @@ Only finished games count. When people share a device, the start screen asks who
 The sky is the scoreboard. The moon covers a little more of the sun with every step of Shadow, and one lantern on the bridge lights for each step of Light, so the state of the game reads from across a room. The same numbers are written out under the picture.
 
 Animation is saved for the moments that carry tension: turning your role over, opening the chambers one card at a time, counting the votes, and the pause before a conviction is shown to be right or wrong. A Ward throws a shield over its chamber, and an Eclipse puts out the whole screen except for its own card. All of it can be skipped, and none of it plays for people who ask their device for less motion.
+
+Faces react to what the table can see: worried when two or more people name them, shocked when they are convicted, and smug or sad once the game is over. Each accusation has the face of the accused beside it, so you can follow the argument without reading every name.
+
+In the record, every mark has its own shape as well as its own color. A Dark is a solid diamond, an Eclipse is a ringed disc and a kindled chamber is a gold circle. The Still Pool's Dark omens are dashed diamonds, because there you can tell them apart.
+
+On a phone, your own chamber stays large while the others shrink to strips, your hand is pinned to the bottom, and the record slides up when you ask for it. The first tap on a card explains it and the second plays it, because there is no room for the explanations under the cards.
 
 ## Theme and names
 

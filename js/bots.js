@@ -4,9 +4,9 @@
  * so a bot can only use what a person in that seat would know.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./engine.js'));
-  else (root.SecretSith = root.SecretSith || {}).bots = factory(root.SecretSith.engine);
-})(typeof self !== 'undefined' ? self : this, function (engine) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./engine.js'), require('./cast.js'));
+  else (root.SecretSith = root.SecretSith || {}).bots = factory(root.SecretSith.engine, root.SecretSith.cast);
+})(typeof self !== 'undefined' ? self : this, function (engine, cast) {
   'use strict';
 
   // How a bot expects the table to behave. Used only to weigh evidence.
@@ -17,7 +17,7 @@
       jedi: { light: 0.36, ward: 0.31, beacon: 0.33 },
       sith: { light: 0.19, ward: 0.2, beacon: 0.19, dark: 0.22, veil: 0.12, eclipse: 0.08 },
     },
-    frame: 0.5, cover: 0.9, blunder: 0.02, gut: 1.2,
+    frame: 0.5, cover: 0.9, blunder: 0.02, gut: 1.2, nudge: 0.35,
   };
   // Certainty a Jedi bot wants with time in hand, with little time, and with none.
   const PATIENCE = { early: 0.88, late: 0.7, now: 0.36 };
@@ -103,11 +103,17 @@
     return memo[key];
   }
 
-  // A bot's temperament for one game: gut feelings about people, how far it trusts evidence, how readily it convicts.
-  function createMind(n, rng) {
-    const gut = () => Math.exp((rng() + rng() + rng() - 1.5) * MODEL.gut);
-    return { hunch: Array.from({ length: n }, gut), trust: 0.55 + rng() * 0.35, nerve: rng() * 0.16 - 0.08 };
+  // A bot's state of mind for one game. Their character sets the temperament, give or take a little,
+  // and each of them starts the night with their own gut feelings about people. `said` is what they have already come out with.
+  function createMind(n, rng, person) {
+    const who = person || cast.PEOPLE[Math.floor(rng() * cast.PEOPLE.length)];
+    const gut = () => Math.exp((rng() + rng() + rng() - 1.5) * MODEL.gut * who.gut);
+    const about = (x, spread) => x + (rng() - 0.5) * spread;
+    return { who, hunch: Array.from({ length: n }, gut), trust: about(who.trust, 0.1), nerve: about(who.nerve, 0.06), said: [] };
   }
+  // Somebody with no character of their own, for weighing evidence as anyone at the table would.
+  const ANYONE = { sway: 1, bold: 1, dare: 0, likes: {} };
+  const nature = (mind) => (mind && mind.who) || ANYONE;
 
   // How strongly this seat suspects each player, from 0 to 1. `asPublic` ignores what the seat privately knows.
   function suspicion(view, mind, asPublic) {
@@ -126,9 +132,9 @@
         w **= mind.trust;
         theory.forEach((i) => { w *= mind.hunch[i]; });
       }
-      // Spoken accusations nudge the table a little.
+      // Spoken accusations nudge the table a little, and some people more than others.
       Object.keys(view.accusations).forEach((a) => {
-        if (Number(a) !== view.me && !sith.has(Number(a)) && sith.has(view.accusations[a])) w *= 1.35;
+        if (Number(a) !== view.me && !sith.has(Number(a)) && sith.has(view.accusations[a])) w *= 1 + MODEL.nudge * nature(mind).sway;
       });
       sum += w;
       sith.forEach((i) => { out[i] += w; });
@@ -176,7 +182,7 @@
     const left = config.shadowGoal - shadow;
     // Sabotage is safest beside people whose Search card is already spent.
     const watched = jedi.some((m) => view.players[m].hasSearch);
-    let p = watched ? HABITS.watched : HABITS.unwatched;
+    let p = (watched ? HABITS.watched : HABITS.unwatched) * nature(mind).bold;
     if (suspicion(view, null, true)[view.me] > 0.5) p *= 0.6;
     if (jedi.length < mates.length) p *= 0.6;
     if (power.shown) p *= HABITS.shown;
@@ -193,10 +199,10 @@
     }
     // Otherwise play what a loyal member of the watch would, so that hiding never stands out.
     const cover = hand.filter((k) => ['light', 'search', 'ward'].includes(k) || (k === 'beacon' && light < config.lightGoal - 2));
-    return loyalCard(view, cover, suspicion(view, mind, true), rng);
+    return loyalCard(view, cover, suspicion(view, mind, true), rng, mind);
   }
 
-  function loyalCard(view, hand, sus, rng) {
+  function loyalCard(view, hand, sus, rng, mind) {
     const { config, chamber } = view;
     const { power } = chamber;
     const mates = chamber.members.filter((m) => m !== view.me);
@@ -223,11 +229,11 @@
       search: theirs + (WORTH.scout * Math.max(...mates.map((m) => sus[m]))) / (1 + WORTH.crowd * rivals) - (power.keeps.includes('search') ? 0 : WORTH.hold),
     };
     const score = {};
-    hand.forEach((k) => { score[k] = worth[k] + rng() * WORTH.whim; });
+    hand.forEach((k) => { score[k] = worth[k] + (nature(mind).likes[k] || 0) + rng() * WORTH.whim; });
     return best(hand, (k) => score[k]);
   }
 
-  const chooseCard = (view, mind, rng) => (view.isSith ? chooseSithCard(view, mind, rng) : loyalCard(view, view.hand, suspicion(view, mind), rng));
+  const chooseCard = (view, mind, rng) => (view.isSith ? chooseSithCard(view, mind, rng) : loyalCard(view, view.hand, suspicion(view, mind), rng, mind));
 
   function chooseTarget(view, mind, rng) {
     const targets = view.chamber.targets;
@@ -278,45 +284,49 @@
     }
     const sus = suspicion(view, mind);
     const mark = best(suspects(view), (i) => sus[i]);
-    return left <= DARE.late && sus[mark] >= DARE.sure && sus[mark] < neededCertainty(view, mind) ? mark : null;
+    return left <= DARE.late && sus[mark] >= DARE.sure - nature(mind).dare && sus[mark] < neededCertainty(view, mind) ? mark : null;
   }
   const chooseMoves = (rng) => Array.from({ length: engine.DUEL.throws }, () => engine.MOVES[Math.floor(rng() * engine.MOVES.length)]);
 
-  // One line of table talk, and who (if anyone) it points at. `heard` is what others already said.
-  function speak(view, mind, rng, heard) {
-    const pick = (a) => {
-      const fresh = a.filter((line) => !(heard || []).includes(line));
-      const from = fresh.length ? fresh : a;
-      return from[Math.floor(rng() * from.length)];
+  // One line of table talk, and who (if anyone) it points at.
+  function speak(view, mind, rng) {
+    const { voice } = mind.who;
+    // Nobody repeats themselves until they have run out of things to say.
+    const line = (kind, about) => {
+      let fresh = voice[kind].filter((x) => !mind.said.includes(x));
+      if (!fresh.length) {
+        mind.said = mind.said.filter((x) => !voice[kind].includes(x));
+        fresh = voice[kind];
+      }
+      const said = fresh[Math.floor(rng() * fresh.length)];
+      mind.said.push(said);
+      return cast.say(said, about || {});
     };
     const sus = suspicion(view, mind, view.isSith);
     const targets = suspects(view).filter((i) => !(view.isSith && view.sith.includes(i)));
-    if (!targets.length) return { text: pick(['You have all shown what you are. That leaves me.', 'There is nobody left to hide behind.']), target: null };
+    if (!targets.length) return { text: 'You have all shown what you are. That leaves me.', target: null };
     const mark = best(targets, (i) => sus[i]);
-    const name = view.players[mark].name;
+    const accuse = (kind, target, more) => ({ text: line(kind, Object.assign({ name: view.players[target].name }, more)), target });
     const now = view.history[view.history.length - 1];
     const mine = now.chambers.find((c) => c.members.includes(view.me));
     const search = mine.searches.find((q) => q.by === view.me && q.target !== null);
     const against = now.chambers.flatMap((c) => c.searches).find((q) => q.target === view.me && q.says === 'sabotage');
 
-    if (against && !mine.power.honest && targets.includes(against.by)) return { text: `${view.players[against.by].name} is lying. My card was clean, and only a Sith would say otherwise.`, target: against.by };
-    if (search && search.says === 'sabotage') return { text: `I turned over ${view.players[search.target].name}'s card myself. It was sabotage.`, target: search.target };
-    const lie = view.history.flatMap((v) => v.chambers).find((c) => c.dark + c.eclipse === 0 && c.searches.some((q) => q.by === mark && q.says === 'sabotage'));
-    if (lie) return { text: pick([`${name} reported sabotage in the ${lie.name}, and there was none. That is a lie.`, `Check the record. ${name} claims sabotage that never happened.`, `${name} lied to this Council. I need nothing else.`]), target: mark };
-    const stained = view.history.filter((v) => v.chambers.some((c) => c.dark + c.eclipse && c.members.includes(mark))).length;
-    const proof = view.history.flatMap((v) => v.chambers).filter((c) => !c.eclipse && engine.isProof(c) && c.members.includes(mark));
-    const twice = proof.some((c) => !c.power.shown && c.power.omens === 1);
-    const seen = proof.find((c) => c.power.shown || c.power.omens > 1);
-    const eclipsed = view.history.some((v) => v.chambers.some((c) => c.eclipse && c.members.includes(mark) && !c.searches.some((q) => q.by === mark)));
+    if (against && !mine.power.honest && targets.includes(against.by)) return accuse('denied', against.by);
+    if (search && search.says === 'sabotage') return accuse('found', search.target);
+    const past = view.history.flatMap((v) => v.chambers);
+    const lie = past.find((c) => c.dark + c.eclipse === 0 && c.searches.some((q) => q.by === mark && q.says === 'sabotage'));
+    if (lie) return accuse('lie', mark, { room: lie.name });
+    // Hasty people start naming names on less.
     const typical = (view.config.sith - view.out.length) / (seated(view).length - view.unmasked.length);
-    if (sus[mark] < typical * 1.25) {
-      return { text: pick(['One bad omen proves nothing. Keep watching.', 'I have no name for you yet.', 'It could still be any of us.', 'Give it another vigil before we ruin someone.', 'If we guess wrong, we hand them the temple.', 'I would rather search again than vote tonight.', 'Nothing I saw tonight points to one person.']), target: null };
-    }
-    if (eclipsed) return { text: pick([`The temple never deals an Eclipse. A person played that, and ${name} was in the room.`, `Somebody chose that Eclipse. I think it was ${name}.`, `${name} was in that chamber when the sun went out. That is enough for me.`]), target: mark };
-    if (twice) return { text: pick([`Two Dark cards in one chamber. The temple only deals one. ${name} was standing in it.`, `One omen cannot explain two Dark cards. I think ${name} can.`, `Somebody in that chamber played Dark. My money is on ${name}.`]), target: mark };
-    if (seen) return { text: pick([`The omens cannot explain what happened in the ${seen.name}. I think ${name} can.`, `Somebody played Dark in the ${seen.name}, and ${name} was there.`]), target: mark };
-    if (stained >= 2) return { text: pick([`${['Two', 'Three', 'Four', 'Five'][stained - 2] || 'All those'} stained vigils, and ${name} was there for each of them.`, `Look at the record. The Dark keeps finding ${name}.`, `Bad luck follows ${name} around. I have stopped believing in luck.`]), target: mark };
-    return { text: pick([`I would like to see ${name} seated with someone I trust.`, `If you made me choose tonight, I would say ${name}.`, `Search ${name} next time. That is all I ask.`]), target: mark };
+    if (sus[mark] < typical * (1.25 + 3 * mind.nerve)) return { text: line('wait'), target: null };
+    const eclipsed = past.find((c) => c.eclipse && c.members.includes(mark) && !c.searches.some((q) => q.by === mark));
+    if (eclipsed) return accuse('eclipse', mark, { room: eclipsed.name });
+    const proof = past.find((c) => !c.eclipse && engine.isProof(c) && c.members.includes(mark));
+    if (proof) return accuse('proof', mark, { room: proof.name });
+    const count = past.filter((c) => c.dark + c.eclipse && c.members.includes(mark)).length;
+    if (count >= 2) return accuse('stained', mark, { count });
+    return accuse('lean', mark);
   }
 
   return { MODEL, HABITS, PATIENCE, WORTH, DARE, SEATING, createMind, suspicion, chooseGroups, chooseCard, chooseTarget, chooseReport, chooseChallenge, chooseMoves, chooseVote, speak };

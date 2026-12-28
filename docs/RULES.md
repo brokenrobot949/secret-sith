@@ -1,6 +1,6 @@
 # Secret Sith: the rulebook
 
-A hidden-traitor game for 5 to 8 players. A game takes three to five rounds, called vigils. You can play it in the browser, or at a table with pens and paper.
+A hidden-traitor game for 5 to 8 players. A game usually takes four or five rounds, called vigils. You can play it in the browser, or at a table with pens and paper.
 
 ## The goal
 
@@ -18,11 +18,13 @@ The Jedi are guarding their temple through a bad night, and at least one of them
 | Players | Sith | Chambers | Light needed | Shadow needed |
 |---|---|---|---|---|
 | 5 | 1 | 3 + 2 | 6 | 5 |
-| 6 | 1 | 2 + 2 + 2 | 5 | 5 |
+| 6 | 1 | 2 + 2 + 2 | 7 | 6 |
 | 7 | 2 | 4 + 3 | 5 | 6 |
 | 8 | 2 | 4 + 4 | 5 | 6 |
 
 With 7 or 8 players the two Sith know each other, and convicting either one wins the game for the Jedi.
+
+Deal the roles at random. If you play alone in the browser, you can choose your own side instead, and everyone else is still dealt at random.
 
 Shuffle an omen deck of 8 Light and 4 Dark. Choose the first Warden at random. Pick a room for each chamber at random from the list of [rooms](#the-rooms), and keep the same rooms all game.
 

@@ -180,59 +180,126 @@
   // ---------- the people ----------
   const eyes = (y, iris, o) => {
     const { l = 42.5, r = 57.5, w = 4.4, h = 3, white = '#fbf6ec' } = o || {};
-    return `<g class="eyes" style="transform-origin:50px ${y}px">${[l, r].map((x) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="${white}"/><circle class="iris" cx="${x}" cy="${y}" r="${f1(h * 0.82)}" fill="${iris}"/>`).join('')}</g>`;
+    return `<g class="look"><g class="eyes" style="transform-origin:50px ${y}px">${[l, r].map((x) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="${white}"/><circle class="iris" cx="${x}" cy="${y}" r="${f1(h * 0.82)}" fill="${iris}"/>`).join('')}</g></g>`;
   };
   const line = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w || 2}" stroke-linecap="round"/>`;
   const shape = (d, c) => `<path d="${d}" fill="${c}"/>`;
   const HEAD = 'M33 43c0-14 7-21 17-21s17 7 17 21c0 14-8 26-17 26S33 57 33 43Z';
   const NECK = 'M42 58h16v17q-8 7-16 0z';
 
-  const PEOPLE = [
-    { // Ilen Dray: the newest member of the watch, collar still stiff
+  // Each face is its art, then two eyebrows and a mouth that can change with the mood, then anything worn over them.
+  // brow: [left, right, color, width]. mouth: [x, y, width, color, the usual mouth]. Leave the mouth out for a mask or a beak.
+  const PEOPLE = {
+    ilen: { // collar still stiff
       sky: '#3aa39a', art: shape('M8 102C11 82 28 73 50 73s39 9 42 29Z', '#1c6662') + shape('M27 80 50 99 73 80 64 66H36Z', '#e4efe4') + shape('M36 66 50 84 64 66l4 6-18 24-18-24Z', '#123f41')
         + shape(NECK, '#7a4a30') + shape(HEAD, '#a06a47') + shape('M29 46C23 20 41 10 57 13c17 3 20 19 14 34-1-9-4-14-9-17-9 3-20 2-27-1-3 5-4 10-6 17Z', '#231719')
-        + line('M38 40l8-1M54 39l8 1', '#231719', 2.4) + eyes(46, '#2b1a12') + line('M50 48l-2 7h3', '#7a4a30') + line('M45 61q5 3 10 0', '#6b3526') + '<circle cx="50" cy="90" r="4" fill="#f5b733"/>',
+        + eyes(46, '#2b1a12') + line('M50 48l-2 7h3', '#7a4a30') + '<circle cx="50" cy="90" r="4" fill="#f5b733"/>',
+      brow: ['M38 40l8-1', 'M54 39l8 1', '#231719', 2.4], mouth: [50, 61, 10, '#6b3526', line('M45 61q5 3 10 0', '#6b3526')],
     },
-    { // Tamsin Orr: loud laugh, louder hair
+    tamsin: { // loud laugh, louder hair
       sky: '#d9793f', art: [[28, 34, 13], [38, 21, 13], [54, 17, 14], [69, 25, 13], [75, 40, 12], [25, 48, 12], [76, 55, 11], [27, 61, 10], [72, 67, 9]].map(([x, y, s]) => `<circle cx="${x}" cy="${y}" r="${s}" fill="#b8401f"/>`).join('')
         + shape('M8 102c3-20 20-28 42-28s39 8 42 28Z', '#7f3218') + shape(NECK, '#d9a184') + shape('M30 76q20 16 40 0l4 12q-24 16-48 0Z', '#f0c766') + shape(HEAD, '#f1c3a4')
-        + shape('M32 42c1-14 9-21 19-21s17 8 17 21c-5-9-12-13-19-12-7 0-13 4-17 12Z', '#cc5228') + line('M38 39q4-3 8 0M54 39q4-3 8 0', '#8c2f14', 2.2) + eyes(46, '#2f7f55')
-        + line('M50 48l-2 6h3', '#d08e6e') + shape('M43 59q7 8 14 0Z', '#8c2f2a') + [[38, 53], [41, 55], [59, 55], [62, 53]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1" fill="#c57a55"/>`).join(''),
+        + shape('M32 42c1-14 9-21 19-21s17 8 17 21c-5-9-12-13-19-12-7 0-13 4-17 12Z', '#cc5228') + eyes(46, '#2f7f55')
+        + line('M50 48l-2 6h3', '#d08e6e') + [[38, 53], [41, 55], [59, 55], [62, 53]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1" fill="#c57a55"/>`).join(''),
+      brow: ['M38 39q4-3 8 0', 'M54 39q4-3 8 0', '#8c2f14', 2.2], mouth: [50, 60, 13, '#8c2f2a', shape('M43 59q7 8 14 0Z', '#8c2f2a')],
     },
-    { // Bodrick Hale: a wall with a beard
+    bodrick: { // a wall with a beard
       sky: '#6e97c4', art: shape('M2 102c2-24 22-32 48-32s46 8 48 32Z', '#2c4a70') + shape('M2 102c1-16 9-24 22-28l6 28ZM98 102c-1-16-9-24-22-28l-6 28Z', '#8fa9c4') + shape('M38 56h24v20H38z', '#a8734f')
         + shape('M31 40c0-15 8-23 19-23s19 8 19 23c0 16-8 26-19 26S31 56 31 40Z', '#c68e66') + shape('M30 46c-2 24 6 40 20 44 14-4 22-20 20-44-3 9-8 11-13 10H43c-5 1-10-1-13-10Z', '#8d8f92')
-        + shape('M42 58h16q-1 6-8 6t-8-6Z', '#5c3226') + line('M42 68l-2 14M50 70v16M58 68l2 14', '#6d6f73', 1.6) + line('M36 38l10 2M54 40l10-2', '#6d6f73', 3.4) + eyes(45, '#33465c', { h: 2.6 })
+        + line('M42 68l-2 14M50 70v16M58 68l2 14', '#6d6f73', 1.6) + eyes(45, '#33465c', { h: 2.6 })
         + line('M50 46l-3 8h6', '#9a6442') + line('M59 27l5 11', '#f0c9a8', 2),
+      brow: ['M36 38l10 2', 'M54 40l10-2', '#6d6f73', 3.4], mouth: [50, 61, 14, '#5c3226', shape('M42 58h16q-1 6-8 6t-8-6Z', '#5c3226')],
     },
-    { // Vesh Tarnow: nobody has seen the rest of that face
+    vesh: { // nobody has seen the rest of that face
       sky: '#c4567f', art: shape('M6 102c4-20 20-26 44-26s40 6 44 26Z', '#5e1c38') + shape('M50 6C26 8 20 32 22 56c1 14 6 24 12 30h32c6-6 11-16 12-30C80 32 74 8 50 6Z', '#8a2a50') + shape('M50 15c-16 1-22 17-20 36 2 15 9 24 20 26 11-2 18-11 20-26 2-19-4-35-20-36Z', '#3a0f22')
         + shape('M34 42c0-13 7-19 16-19s16 6 16 19v10H34Z', '#6b4232') + shape('M32 51q18 9 36 0c0 14-7 25-18 28-11-3-18-14-18-28Z', '#e0a43c') + line('M36 60q14 7 28 0M40 68q10 5 20 0', '#a8701c', 1.6)
-        + line('M37 38l9 3M54 41l9-3', '#23100c', 2.6) + eyes(46, '#c98a1c', { h: 2.4 }) + '<path d="M50 24l3 5-3 5-3-5z" fill="#f5b733"/>',
+        + eyes(46, '#c98a1c', { h: 2.4 }) + '<path d="M50 24l3 5-3 5-3-5z" fill="#f5b733"/>',
+      brow: ['M37 38l9 3', 'M54 41l9-3', '#23100c', 2.6],
     },
-    { // Ophira Lune: moth-kin, awake all night anyway
+    ophira: { // moth-kin, awake all night anyway
       sky: '#9cb35a', art: line('M43 24C38 8 26 4 14 8M57 24C62 8 74 4 86 8', '#e9e2c4', 2.4) + range(6).map((i) => line(`M${38 - i * 4.4} ${f1(14 - i * 1.4)}l-3 9M${62 + i * 4.4} ${f1(14 - i * 1.4)}l3 9`, '#e9e2c4', 1.8)).join('')
         + shape('M8 102c3-20 20-28 42-28s39 8 42 28Z', '#4c5f24') + range(9).map((i) => `<ellipse cx="${18 + i * 8}" cy="${f1(82 - Math.sin((i / 8) * Math.PI) * 6)}" rx="8" ry="12" fill="${i % 2 ? '#efe8cf' : '#d9cfa8'}"/>`).join('')
         + shape('M31 42c0-14 8-21 19-21s19 7 19 21c0 15-9 28-19 28S31 57 31 42Z', '#d6cbe3') + shape('M40 24q10 14 20 0-4-4-10-4t-10 4Z', '#b7a6cc')
-        + `<g class="eyes" style="transform-origin:50px 46px"><ellipse cx="41" cy="46" rx="6.5" ry="8" fill="#2a1836" transform="rotate(14 41 46)"/><ellipse cx="59" cy="46" rx="6.5" ry="8" fill="#2a1836" transform="rotate(-14 59 46)"/><circle class="iris" cx="43" cy="43" r="2.2" fill="#fff"/><circle class="iris" cx="61" cy="43" r="2.2" fill="#fff"/></g>` + line('M46 61q4 2 8 0', '#7d6a94'),
+        + '<g class="look"><g class="eyes" style="transform-origin:50px 46px"><ellipse cx="41" cy="46" rx="6.5" ry="8" fill="#2a1836" transform="rotate(14 41 46)"/><ellipse cx="59" cy="46" rx="6.5" ry="8" fill="#2a1836" transform="rotate(-14 59 46)"/><circle class="iris" cx="43" cy="43" r="2.2" fill="#fff"/><circle class="iris" cx="61" cy="43" r="2.2" fill="#fff"/></g></g>',
+      brow: ['M35 35q4-2 8 0', 'M57 35q4-2 8 0', '#9d8ab8', 2], mouth: [50, 62, 9, '#7d6a94', line('M46 61q4 2 8 0', '#7d6a94')],
     },
-    { // Jorun Pell: tunes the temple bells, hears everything
+    jorun: { // tunes the temple bells
       sky: '#9b83d8', art: shape('M8 102c3-20 20-28 42-28s39 8 42 28Z', '#1f5f6b') + shape('M26 78 50 92 74 78l5 10-29 16-29-16Z', '#e8734a') + shape(NECK, '#4f3022') + '<circle cx="31.500" cy="48" r="5" fill="#5f3b2a"/><circle cx="68.500" cy="48" r="5" fill="#5f3b2a"/>' + shape(HEAD, '#70472f')
         + [[34, 27, 7], [42, 21, 8], [52, 19, 8], [61, 22, 8], [67, 29, 6]].map(([x, y, s]) => `<circle cx="${x}" cy="${y}" r="${s}" fill="#d9d5e4"/>`).join('') + shape('M50 56c-6-3-14 0-19 5 6 4 14 4 19 0 5 4 13 4 19 0-5-5-13-8-19-5Z', '#d9d5e4')
-        + eyes(46, '#2b1a12') + line('M36 39q5-3 9 0M55 39q5-3 9 0', '#d9d5e4', 3) + line('M50 47l-3 7h6', '#4f3022') + line('M46 66q4 2 8 0', '#3a2017') + '<circle cx="31.500" cy="56" r="3" fill="none" stroke="#f5b733" stroke-width="2"/><circle cx="68.500" cy="56" r="3" fill="none" stroke="#f5b733" stroke-width="2"/>',
+        + eyes(46, '#2b1a12') + line('M50 47l-3 7h6', '#4f3022') + '<circle cx="31.500" cy="56" r="3" fill="none" stroke="#f5b733" stroke-width="2"/><circle cx="68.500" cy="56" r="3" fill="none" stroke="#f5b733" stroke-width="2"/>',
+      brow: ['M36 39q5-3 9 0', 'M55 39q5-3 9 0', '#d9d5e4', 3], mouth: [50, 66, 9, '#3a2017', line('M46 66q4 2 8 0', '#3a2017')],
     },
-    { // Nim Castellane: broken once, mended with gold
+    nim: { // broken once, mended with gold
       sky: '#d8b04c', art: shape('M8 102c2-20 18-29 42-29s40 9 42 29Z', '#5d4414') + shape('M24 84 50 74l26 10-6 18H30Z', '#8b6a26') + shape('M40 58h20v18H40z', '#55656b') + shape('M32 28 42 16h18l9 13 1 22-9 16-11 5-11-5-9-16Z', '#8a9ba0') + shape('M60 16l9 13 1 22-9 16-11 5 4-28Z', '#6d7f85')
-        + line('M44 16l3 12-6 9M69 34l-9 5 4 12-6 8M36 58l8 4 1 8', '#ffd257', 2.2) + shape('M36 40h11v3H36zM54 40h11v3H54z', '#46565c') + eyes(47, '#c77f12', { white: '#ffe9a8', h: 2.8 }) + line('M44 61h12', '#46565c', 2.6),
+        + line('M44 16l3 12-6 9M69 34l-9 5 4 12-6 8M36 58l8 4 1 8', '#ffd257', 2.2) + eyes(47, '#c77f12', { white: '#ffe9a8', h: 2.8 }),
+      brow: ['M37 41.5h9', 'M54 41.5h9', '#46565c', 3], mouth: [50, 61, 12, '#46565c', line('M44 61h12', '#46565c', 2.6)],
     },
-    { // Sabeth Quill: one eye, misses nothing
+    sabeth: { // one eye, misses nothing
       sky: '#8aa0ab', art: line('M66 6 34 26M72 14 38 28', '#e0b04a', 2.6) + '<circle cx="50" cy="15" r="11" fill="#16181f"/>' + shape('M8 102c3-20 20-28 42-28s39 8 42 28Z', '#313c45') + shape('M32 80 50 74l18 6-8 22H40Z', '#a33a45') + shape(NECK, '#a97e58') + shape(HEAD, '#d2a67c')
-        + shape('M30 48c-3-20 8-29 20-29s23 9 20 29c-3-10-8-15-16-18-9 1-18 6-24 18Z', '#16181f') + line('M37 40l9 1M54 41l9-2', '#16181f', 2.4) + eyes(46, '#3b2a1a')
-        + shape('M52 41h13l-1 8q-6 5-11 0Z', '#16181f') + line('M52 42 34 33M65 42l4-3', '#16181f', 2) + line('M50 48l-2 7h3', '#a97e58') + line('M45 62h9', '#8a3a34', 2.2),
+        + shape('M30 48c-3-20 8-29 20-29s23 9 20 29c-3-10-8-15-16-18-9 1-18 6-24 18Z', '#16181f') + eyes(46, '#3b2a1a') + line('M50 48l-2 7h3', '#a97e58'),
+      brow: ['M37 40l9 1', 'M54 41l9-2', '#16181f', 2.4], mouth: [49.5, 62, 9, '#8a3a34', line('M45 62h9', '#8a3a34', 2.2)],
+      over: shape('M52 41h13l-1 8q-6 5-11 0Z', '#16181f') + line('M52 42 34 33M65 42l4-3', '#16181f', 2),
     },
-  ];
+    wick: { // the smallest coat in the temple, and it is still too big
+      sky: '#e58d7b', art: shape('M12 102c3-18 18-26 38-26s35 8 38 26Z', '#4a4f63') + shape('M30 78q20 14 40 0l3 9q-23 15-46 0Z', '#c9d18a') + shape('M43 60h14v15q-7 6-14 0z', '#d3a67c') + '<circle cx="32" cy="48" r="5" fill="#e0b68c"/><circle cx="68" cy="48" r="5" fill="#e0b68c"/>' + shape(HEAD, '#f0c9a0')
+        + shape('M31 46c-1-6 0-10 3-13h32c3 3 4 7 3 13-3-5-5-7-8-8l-4 4-3-5-5 5-4-5-5 5-2-4c-3 2-5 4-7 8Z', '#7a4c2a') + shape('M27 35c-1-15 9-22 23-22s24 7 23 21c-14-4-32-4-46 1Z', '#3f3a52') + shape('M25 36c15-7 35-7 50-1l2 5c-17-6-37-6-54 1Z', '#2b2738')
+        + '<circle cx="42" cy="26" r="7" fill="#ffe08a" stroke="#c98a2c" stroke-width="2.6"/><circle cx="58" cy="26" r="7" fill="#ffe08a" stroke="#c98a2c" stroke-width="2.6"/>' + eyes(48, '#4a7a8c', { h: 3.7, w: 4.6 }) + line('M50 51l-1 4h2', '#d3a67c') + '<ellipse cx="61" cy="56" rx="4" ry="2" fill="#6b5a55" opacity=".55" transform="rotate(-18 61 56)"/>',
+      brow: ['M38 42q4-2 8 0', 'M54 42q4-2 8 0', '#7a4c2a', 2], mouth: [50, 61, 11, '#8a3b2e', shape('M44 59.500q6 7.500 12 0Z', '#8a3b2e') + '<path d="M48.500 60h3v2.200h-3z" fill="#fff"/>'],
+    },
+    oda: { // the temple garden is spotless, and so is the scarf
+      sky: '#7fb89a', art: shape('M8 102c3-20 20-28 42-28s39 8 42 28Z', '#5b7a3c') + shape('M24 80 50 102 76 80l-10-8H34Z', '#efe3c8') + shape(NECK, '#c89672') + shape('M50 11C28 11 22 30 25 50c1 9 4 15 9 20h32c5-5 8-11 9-20 3-20-3-39-25-39Z', '#c9544e')
+        + shape('M33 45c0-14 7-20 17-20s17 6 17 20c0 13-8 24-17 24S33 58 33 45Z', '#e3b591') + shape('M33 42c1-12 8-17 17-17s16 5 17 17c-3-6-8-9-12-9l-5 3-5-3c-4 0-9 3-12 9Z', '#f2efe8')
+        + [[33, 24], [44, 16], [57, 16], [67, 24], [28, 38], [72, 38], [29, 53], [71, 53]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2" fill="#ffe3a0"/>`).join('') + line('M36 53q2 2 4 2M64 53q-2 2-4 2', '#c08a68', 1.4) + eyes(47, '#4c5f2c', { h: 2.6 }) + line('M50 49l-2 7h3', '#c08a68')
+        + '<g fill="none" stroke="#3a2a20" stroke-width="1.800"><circle cx="42" cy="47" r="7"/><circle cx="58" cy="47" r="7"/><path d="M49 46h2"/></g><circle cx="73" cy="84" r="5" fill="#fff"/><circle cx="73" cy="84" r="2.200" fill="#f5b733"/>',
+      brow: ['M37 38.500q4-3 8-1', 'M55 37.500q4-2 8 1', '#d8d2c6', 2.6], mouth: [50, 62, 11, '#a04a40', line('M44 61q6 5 12 0', '#a04a40', 2.2)],
+    },
+    casimir: { // a very good coat, not paid for
+      sky: '#8a5bb0', art: shape('M8 102c3-20 20-28 42-28s39 8 42 28Z', '#6b1f33') + shape('M20 78 34 60l12 24-10 18H22ZM80 78 66 60 54 84l10 18h14Z', '#a5304a') + line('M34 60l12 24M66 60 54 84', '#f5b733', 1.8) + shape(NECK, '#a8774f') + shape('M41 74h18l-9 14Z', '#f4efe2') + shape(HEAD, '#cf9c6f')
+        + shape('M31 45C25 22 38 12 54 12c16 0 21 15 15 33-1-9-4-14-8-17-9 0-18-2-24-5-3 6-4 13-6 22Z', '#1d1a24') + line('M40 17q12-3 24 5', '#4d4860', 2.2) + eyes(46, '#3d6b52', { h: 2.6 }) + line('M50 47l-2 8h4', '#a8774f') + shape('M47 67h6l-3 6Z', '#1d1a24') + '<circle cx="32.500" cy="55" r="2.400" fill="#f5b733"/>',
+      brow: ['M37 40l9 0', 'M54 38q5-4 9-1', '#1d1a24', 2.4], mouth: [50, 62.5, 10, '#7d3a30', line('M45 62q6 3 10-2', '#7d3a30', 2)],
+      over: line('M50 57.500c-4-1-7 0-9 1.500-2 1-4 0-4-2M50 57.500c4-1 7 0 9 1.500 2 1 4 0 4-2', '#1d1a24', 2.2),
+    },
+    isolde: { // tends the crypt, dresses for it
+      sky: '#5c6b8f', art: shape('M6 102c4-20 20-26 44-26s40 6 44 26Z', '#1a1c2c') + shape('M50 5C25 7 17 34 19 60c1 13 6 22 12 28h38c6-6 11-15 12-28C83 34 75 7 50 5Z', '#2a2d45') + shape('M50 14c-17 1-24 19-22 40 1 15 9 25 22 28 13-3 21-13 22-28 2-21-5-39-22-40Z', '#12131f')
+        + shape('M30 44c0-17 8-26 20-26s20 9 20 26l3 32-9-3V46H36v27l-9 3Z', '#eceff5') + shape('M44 60h12v14q-6 6-12 0z', '#b9bfcc') + shape('M35 44c0-12 6-18 15-18s15 6 15 18c0 13-7 23-15 23s-15-10-15-23Z', '#dfe3ea') + shape('M35 45c0-13 6-20 15-20s15 7 15 20c-4-6-8-9-14-10-7 1-12 4-16 10Z', '#eceff5')
+        + line('M38 51.500q4 2.500 8 0M54 51.500q4 2.500 8 0', '#a49fc0', 1.8) + eyes(47, '#6f7fb0', { h: 2.7 }) + line('M50 49l-1 6h2', '#b3b9c8') + '<path d="M50 80l4 4-4 8-4-8z" fill="#c9d8de"/>',
+      brow: ['M38 41l8 0', 'M54 41l8 0', '#a9afc2', 2], mouth: [50, 61, 8, '#7c5a78', line('M46 61h8', '#7c5a78', 2.4)],
+    },
+    tolliver: { // toad-kin, still thinking about it
+      sky: '#d3b17a', art: shape('M6 102c3-20 20-27 44-27s41 7 44 27Z', '#5a4632') + shape('M22 80 50 98l28-18-8-8H30Z', '#a8763c') + '<circle cx="34" cy="31" r="12" fill="#7d9b4e"/><circle cx="66" cy="31" r="12" fill="#7d9b4e"/>' + shape('M20 52c0-15 13-22 30-22s30 7 30 22c0 16-13 27-30 27S20 68 20 52Z', '#7d9b4e') + shape('M25 60q25 12 50 0c-3 13-13 19-25 19S28 73 25 60Z', '#cfd793')
+        + [[28, 46, 2.4], [72, 47, 2], [50, 36, 1.8], [44, 40, 1.4], [70, 53, 1.6], [31, 53, 1.5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#5f7c37"/>`).join('') + '<circle cx="46.500" cy="49" r="1.300" fill="#3f5424"/><circle cx="53.500" cy="49" r="1.300" fill="#3f5424"/>'
+        + eyes(31, '#241f0c', { l: 34, r: 66, w: 7.6, h: 6.4, white: '#f4d35e' }),
+      brow: ['M26 22q8-5 15 0', 'M59 22q7-5 15 0', '#5f7c37', 3], mouth: [50, 58, 30, '#3f5424', line('M27 57q23 9 46 0', '#3f5424', 2.4)],
+    },
+    sorrel: { // fox-kin, faster than the news
+      sky: '#4f9db3', art: shape('M8 102c3-20 20-28 42-28s39 8 42 28Z', '#2f4356') + shape('M28 80q22 16 44 0l4 9q-26 18-52 0Z', '#e6c34a') + shape('M27 42 22 7l24 18ZM73 42 78 7 54 25Z', '#c85f24') + shape('M29 32 27 16l11 9ZM71 32l2-16-11 9Z', '#3a1c14')
+        + shape('M24 42c0-14 11-22 26-22s26 8 26 22c0 13-10 20-17 31q-9 9-18 0C34 62 24 55 24 42Z', '#dd7431') + shape('M24 45c8 1 15 5 19 12l7 9 7-9c4-7 11-11 19-12-1 12-11 18-17 28q-9 9-18 0C35 63 25 57 24 45Z', '#f7ecdb')
+        + eyes(45, '#3f7d3c', { l: 40, r: 60, h: 2.8 }) + '<ellipse cx="50" cy="65" rx="4.500" ry="3.200" fill="#2a1714"/>' + line('M31 58l-9-2M31 61l-8 2M69 58l9-2M69 61l8 2', '#c9b9a0', 1.2),
+      brow: ['M34 38l10 1', 'M56 39l10-1', '#7d3410', 2.4], mouth: [50, 72, 9, '#2a1714', line('M50 68v2.500M45 70q2.500 3 5 .5 2.500 2.500 5-.5', '#2a1714', 1.7)],
+    },
+    zahra: { // charts the stars, and wears a few
+      sky: '#4668b0', art: shape('M8 102c3-20 20-28 42-28s39 8 42 28Z', '#1b2850') + [[20, 92, 1.4], [30, 97, 1], [72, 95, 1.4], [82, 90, 1], [64, 99, 1]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffe3a0"/>`).join('')
+        + shape('M50 9C27 9 20 29 22 50c1 18 5 30 13 38h30c8-8 12-20 13-38 2-21-5-41-28-41Z', '#1f8a86') + shape('M28 72q22 22 46-4l-3 18q-22 16-40 2Z', '#176b69') + line('M27 40c2-14 10-22 23-23M72 62q-6 14-20 18', '#4db3ab', 1.8)
+        + shape('M34 44c0-13 6-20 16-20s16 7 16 20c0 14-7 25-16 25S34 58 34 44Z', '#b9825a') + shape('M34 42c1-12 7-18 16-18s15 6 16 18c-4-8-9-11-16-11s-12 3-16 11Z', '#f5b733') + eyes(47, '#3a2414') + line('M50 49l-2 7h3', '#94623f') + '<path d="M66 78l2 4 4 .6-3 3 .8 4.400-3.800-2-3.800 2 .8-4.400-3-3 4-.6z" fill="#ffe3a0"/>',
+      brow: ['M38 41q4-2.500 8-.5', 'M54 40.500q4-2 8 .5', '#2c1a10', 2.4], mouth: [50, 62, 10, '#8a3f3a', line('M45 61.500q5 3 10 0', '#8a3f3a', 2.2)],
+    },
+    hollis: { // owl-kin, and yes, that is a second-best robe
+      sky: '#b4785a', art: shape('M8 102c3-20 20-28 42-28s39 8 42 28Z', '#5a2f3a') + shape('M34 78 50 90l16-12 5 8-21 16-21-16Z', '#e9dcc0') + shape('M22 34 26 8l15 12q9-3 18 0L74 8l4 26c4 24-8 46-28 46S18 58 22 34Z', '#8a6242') + shape('M26 26 27 14l9 8ZM74 26 73 14l-9 8Z', '#5f3f28')
+        + '<circle cx="38" cy="44" r="14" fill="#ecdcbd"/><circle cx="62" cy="44" r="14" fill="#ecdcbd"/>' + [[40, 68], [50, 71], [60, 68], [45, 74], [55, 74]].map(([x, y]) => shape(`M${x - 3} ${y}q3 5 6 0Z`, '#c9a679')).join('')
+        + eyes(44, '#2a1a10', { l: 38, r: 62, w: 7.8, h: 7.6, white: '#f5b733' }) + shape('M50 48l5 6-5 10-5-10Z', '#d8913a') + line('M50 50v10', '#a8662a', 1.2),
+      brow: ['M28 31l17 5', 'M55 36l17-5', '#5f3f28', 3.4],
+    },
+  };
 
-  const portrait = (i) => `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="${PEOPLE[i].sky}"/><circle cx="50" cy="38" r="38" fill="#fff" opacity=".16"/><g style="--blink:-${i * 1.7}s">${PEOPLE[i].art}</g></svg>`;
+  // Moods are drawn on every face and shown by a class on whatever holds it: worried, shocked, stern, smug or sad.
+  const brows = ([l, r, c, w]) => `<g class="brow l">${line(l, c, w)}</g><g class="brow r">${line(r, c, w)}</g>`;
+  const mouths = ([x, y, w, c, usual]) => `<g class="usual">${usual}</g><g class="frown">${line(`M${f1(x - w / 2)} ${y + 2}q${w / 2}-4.500 ${w} 0`, c, 2.4)}</g><g class="smirk">${line(`M${f1(x - w / 2)} ${y}q${f1(w * 0.6)} 5 ${w}-2.500`, c, 2.4)}</g><ellipse class="gasp" cx="${x}" cy="${y + 1}" rx="3.600" ry="4.600" fill="${c}"/>`;
+  const SWEAT = '<path class="sweat" d="M78 22q9 11 0 15-9-4 0-15Z" fill="#c8ecff" stroke="#2c5a78" stroke-width="1.500"/>';
+  function portrait(id) {
+    const p = PEOPLE[id];
+    const blink = Object.keys(PEOPLE).indexOf(id) * 1.7;
+    return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="${p.sky}"/><circle cx="50" cy="38" r="38" fill="#fff" opacity=".16"/><g style="--blink:-${f1(blink)}s">${p.art}${brows(p.brow)}${p.mouth ? mouths(p.mouth) : ''}${p.over || ''}</g>${SWEAT}</svg>`;
+  }
 
   // ---------- the cards ----------
   const burst = (n, r1, r2, c, o) => range(n).map((i) => `<path d="M50 62 ${f1(50 + r2 * Math.cos(((i - 0.28) * 2 * Math.PI) / n))} ${f1(62 + r2 * Math.sin(((i - 0.28) * 2 * Math.PI) / n))} ${f1(50 + r2 * Math.cos(((i + 0.28) * 2 * Math.PI) / n))} ${f1(62 + r2 * Math.sin(((i + 0.28) * 2 * Math.PI) / n))}Z" fill="${c}" opacity="${o}"/>`).join('');

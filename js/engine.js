@@ -12,7 +12,7 @@
   // Balance numbers, by player count. Tuned with tools/simulate.js.
   const SETUPS = {
     5: { sith: 1, lightGoal: 6, shadowGoal: 5, sizes: [3, 2] },
-    6: { sith: 1, lightGoal: 5, shadowGoal: 5, sizes: [2, 2, 2] },
+    6: { sith: 1, lightGoal: 7, shadowGoal: 6, sizes: [2, 2, 2] },
     7: { sith: 2, lightGoal: 5, shadowGoal: 6, sizes: [4, 3] },
     8: { sith: 2, lightGoal: 5, shadowGoal: 6, sizes: [4, 4] },
   };
@@ -80,6 +80,12 @@
     // A room that makes the Shadow move faster can also ask for more of it.
     if (config.powers) config.shadowGoal += drawn.reduce((t, r) => t + (r.power.shadowGoal || 0), 0);
     const order = shuffle(opts.names.map((_, i) => i), rng);
+    // opts.side = { seat, sith } lets one player choose their side. The first names in the order are the Sith.
+    if (opts.side) {
+      order.splice(order.indexOf(opts.side.seat), 1);
+      if (opts.side.sith) order.unshift(opts.side.seat);
+      else order.push(opts.side.seat);
+    }
     const sith = opts.sith || order.slice(0, config.sith);
     const state = {
       config, rng,

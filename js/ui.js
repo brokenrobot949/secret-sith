@@ -5,7 +5,7 @@
  */
 (function () {
   'use strict';
-  const { engine, bots, names: namer, profile, art, fx, sound } = window.SecretSith;
+  const { engine, bots, cast, names: namer, profile, recap, art, fx, sound } = window.SecretSith;
   const $ = (sel, el) => (el || document).querySelector(sel);
   const app = $('#app');
   const bar = $('#bar');
@@ -14,8 +14,9 @@
   const records = $('#records');
   const root = document.documentElement;
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const phone = window.matchMedia('(max-width: 34rem)'); // where the hand is a tray, and a tap picks a card before it is played
 
-  const CAST = ['Ilen Dray', 'Tamsin Orr', 'Bodrick Hale', 'Vesh Tarnow', 'Ophira Lune', 'Jorun Pell', 'Nim Castellane', 'Sabeth Quill'];
+  const SEATS = Math.max(...Object.keys(engine.SETUPS).map(Number));
   const GLASS = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="#16262b" stroke-width="2.6"/><path d="m15 15 7 7" stroke="#16262b" stroke-width="3"/></svg>';
   const SMALL_GLASS = GLASS.replace('<svg', '<svg class="glass"');
   const SHIELD = '<svg class="shield" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c3 2.500 6 3.200 9 3.200 0 9-2.500 14-9 17-6.500-3-9-8-9-17 3 0 6-.700 9-3.200Z" fill="#8cc4f7"/></svg>';
@@ -48,8 +49,8 @@
   const MOVE_LINE = { strike: 'A Strike cuts through a Push.', push: 'A Push breaks a Guard.', guard: 'A Guard turns a Strike.' };
   const MARKS = ['Unsure', 'Trust', 'Suspect'];
 
-  // `me` is the seat whose games go into the records when several people share the device.
-  const setup = { mode: 'solo', count: 6, powers: 'on', hunt: 'one', duels: 'off', you: '', me: 0, seats: CAST.map((_, i) => ({ name: '', human: i < 3 })) };
+  // `me` is the seat whose games go into the records when several people share the device. `more` is whether the game options are open.
+  const setup = { mode: 'solo', count: 6, powers: 'on', hunt: 'one', duels: 'off', side: 'any', more: false, met: cast.PEOPLE[Math.floor(Math.random() * cast.PEOPLE.length)].id, you: '', me: 0, seats: Array.from({ length: SEATS }, (_, i) => ({ name: '', human: i < 3 })) };
   let game = null;
   let ui = null;
 
@@ -75,7 +76,7 @@
   try { sound.turn(storage.getItem(SOUND_KEY) !== 'off'); } catch (e) { /* blocked: leave the sound on */ }
   // Buttons that make a noise of their own. The whole room can hear these, so none of them may
   // depend on a secret: every role, every card played and every search has to sound the same.
-  const PRESS = { seat: 'tap', unseat: 'tap', random: 'tap', name: 'tap', mark: 'tap', turn: 'flip', look: 'flip', play: 'card', move: 'tap', unmove: 'tap', 'moves-ok': 'card' };
+  const PRESS = { seat: 'tap', unseat: 'tap', random: 'tap', name: 'tap', mark: 'tap', turn: 'flip', look: 'flip', play: 'card', 'play-picked': 'card', move: 'tap', unmove: 'tap', 'moves-ok': 'card' };
   // One sound for a whole vigil, when the chambers are not turned over card by card.
   function soundVigil() {
     const all = game.chambers.map((c) => c.result);
@@ -102,11 +103,15 @@
   const majority = () => Math.floor(voters().length / 2) + 1;
 
   // ---------- small pieces ----------
-  const face = (i, size, extra) => `<span class="face ${size || ''}">${art.portrait(i)}${extra || ''}</span>`;
+  const portrait = (id, size, extra, mood) => `<span class="face ${[size, mood].filter(Boolean).join(' ')}">${art.portrait(id)}${extra || ''}</span>`;
+  const face = (i, size, extra, mood) => portrait(ui.people[i].id, size, extra, mood);
+  // Two people naming somebody tonight is enough to make them sweat. Moods only ever show what the whole table knows.
+  const mood = (i) => (ui.talk.filter((t) => t.target === i).length > 1 ? 'worried' : '');
   function person(i, attrs) {
     const tag = attrs ? 'button' : 'span';
     const badge = engine.hasSearch(game, i) ? `<span class="badge" title="Still holds a Search card">${GLASS}</span>` : '';
-    return `<${tag} class="who" ${attrs ? `type="button" ${attrs}` : ''}>${face(i, '', badge)}<span class="name${isYou(i) ? ' you' : ''}">${name(i)}${isYou(i) ? ' (you)' : ''}</span></${tag}>`;
+    const you = isYou(i) ? '<span class="you-tag">You</span>' : '';
+    return `<${tag} class="who" ${attrs ? `type="button" ${attrs}` : ''}>${face(i, '', badge + you)}<span class="name${you ? ' you' : ''}">${name(i)}</span></${tag}>`;
   }
   // A card that can turn over. `front` is the picture on its face.
   const flip = (front, label, up, large, n, omen) => `<span class="flip${up ? ' up' : ''}${large ? ' large' : ''}${omen ? ' omen' : ''}" style="--n:${n || 0}"><span class="turn"><span class="back">${art.card('back')}</span><span class="front">${front}</span></span><span class="sr">${up ? `${label} ${omen ? 'omen' : 'card'}` : omen ? 'Face-down omen' : 'Face-down card'}</span></span>`;
@@ -114,13 +119,13 @@
   const ballots = (field, people, nobody) => {
     const chosen = ui.form[field];
     const option = (value, picture, label) => `<label><input type="radio" name="${field}" value="${value}"${String(chosen === undefined ? nobody ? '' : null : chosen) === String(value) ? ' checked' : ''}>${picture}<span>${label}</span></label>`;
-    return `<div class="ballots">${people.map((p) => option(p, face(p, 'mid'), name(p))).join('')}${nobody ? option('', NOBODY, 'Nobody') : ''}</div>`;
+    return `<div class="ballots">${people.map((p) => option(p, face(p, 'mid', '', mood(p)), name(p))).join('')}${nobody ? option('', NOBODY, 'Nobody') : ''}</div>`;
   };
   // Two duelists and their latest moves, hidden until `up`.
   function ring({ by, on, sets }, up) {
     const set = sets[sets.length - 1];
     const wins = (side) => set.filter(([a, b]) => engine.clash(a, b) === side).length;
-    const duelist = (i, side) => `<div class="duelist">${face(i, up ? 'mid' : 'big')}<b>${name(i)}</b><span class="points" aria-hidden="true">${up ? wins(side) : 0}</span></div>`;
+    const duelist = (i, side) => `<div class="duelist">${face(i, up ? 'mid' : 'big', '', up ? '' : 'stern')}<b>${name(i)}</b><span class="points" aria-hidden="true">${up ? wins(side) : 0}</span></div>`;
     return `<div class="ring${up ? '' : ' live'}">${duelist(by, 1)}<ol class="bout">${set.map(([a, b]) => `<li class="${up ? `up ${CLASH[engine.clash(a, b)]}` : ''}"><span class="move-back">${art.move(a)}</span><span class="move-back">${art.move(b)}</span>${up ? `<span class="sr">${name(by)}: ${MOVE_NAME[a]}. ${name(on)}: ${MOVE_NAME[b]}.</span>` : ''}</li>`).join('')}</ol>${duelist(on, -1)}</div>`;
   }
   const CLASH = { 1: 'left', '-1': 'right', 0: 'level' };
@@ -128,11 +133,13 @@
   const roomHead = (r) => `${art.room(r.id)}<h3>${r.name}</h3>${r.rule ? `<p class="power">${r.rule}</p>` : ''}`;
 
   // cards: nothing yet (undefined), dealt face down ('closed') or all shown ('open').
-  function rooms(cards) {
+  // `seat` is the player who is choosing a card. On a phone their own chamber comes first, and the others shrink to a line each.
+  function rooms(cards, seat) {
     return `<div class="rooms">${game.chambers.map((c, k) => {
       const open = cards === 'open';
       const table = cards ? `<div class="cards">${[...c.cards, ...c.searches.map(() => 'search')].map((x, n) => flip(art.card(x), CARD_NAME[x], open || x === 'search', false, n, c.power.shown && n === c.cards.length - 1)).join('')}</div><p class="verdict${open ? '' : ' waiting'}"${open ? '' : ' aria-hidden="true"'}>${verdictText(c)}</p>` : '';
-      return `<section class="room ${open ? roomState(c) : ''}">${roomHead(game.rooms[k])}<div class="seats">${c.members.map((m) => person(m)).join('')}</div>${table}</section>`;
+      const near = seat === undefined ? '' : c.members.includes(seat) ? 'mine' : 'far';
+      return `<section class="room ${open ? roomState(c) : near}">${roomHead(game.rooms[k])}<div class="seats">${c.members.map((m) => person(m)).join('')}</div>${table}</section>`;
     }).join('')}</div>`;
   }
   function roomState({ result: r }) {
@@ -176,7 +183,7 @@
     const tonight = ['counting', 'verdict', 'counted', 'caught', 'duel', 'unmask'].includes(ui.step) ? latest() : game;
     hud.innerHTML = `<div class="hud-in"><span class="track light"><b>Light</b>${steps(light, lightGoal, was.light)}<span>${Math.min(light, lightGoal)} of ${lightGoal}</span></span>
       <span class="track shadow"><b>Shadow</b>${steps(shadow, shadowGoal, was.shadow)}<span>${Math.min(shadow, shadowGoal)} of ${shadowGoal}</span></span>
-      <span class="when"><b>Vigil ${tonight.vigil}</b> <span class="soft">Warden: ${name(tonight.warden)}</span></span></div>`;
+      <div class="when"><span><b>Vigil ${tonight.vigil}</b> <span class="soft">Warden: ${name(tonight.warden)}</span></span>${$('.record-panel', app) ? `<button type="button" class="open-record" data-do="record" aria-expanded="${document.body.classList.contains('reading')}" aria-controls="record">Record</button>` : ''}</div></div>`;
     ui.drawn = { light, shadow };
   }
   const drawTracks = () => { drawHud(); drawSky(); };
@@ -204,7 +211,7 @@
     const duels = history.filter((v) => v.duel).map(({ vigil, duel: d }) => `<li>Vigil ${vigil}: ${name(d.by)} challenged ${name(d.on)}. <b>${name(d.loser)}</b> lost, and is a ${d.wasSith ? 'Sith' : 'Jedi'}.</li>`);
     const marks = solo() && !over;
     const known = (i) => over || game.out.includes(i) || game.unmasked.includes(i); // whose role is on the table
-    return `<aside class="panel stack record-panel" aria-labelledby="rec"><h2 id="rec">The record</h2>
+    return `<aside class="panel stack record-panel" id="record" aria-labelledby="rec"><div class="row"><h2 id="rec">The record</h2><button type="button" class="plain shut" data-do="record">Close</button></div>
       <p class="soft">Read across a row to see what turned up in that person's chamber each vigil.</p>
       <div class="scroll"><table class="record"><thead><tr><th scope="col" style="text-align:left">Player</th>${marks ? '<th scope="col">Your note</th>' : ''}${history.map((v) => `<th scope="col" title="Vigil ${v.vigil}">${v.vigil}</th>`).join('')}</tr></thead>
       <tbody>${dealt().map((i) => `<tr><th scope="row"><span class="named">${face(i, 'small')}<span>${name(i)}${isYou(i) ? ' (you)' : ''}${known(i) ? `<br><b class="${game.players[i].isSith ? 'sith-tag' : ''}">${game.players[i].isSith ? 'Sith' : 'Jedi'}</b>` : ''}</span></span></th>${
@@ -217,12 +224,19 @@
   // ---------- screens ----------
   const wrap = (main) => `<div class="table"><div class="stack">${main}</div>${record()}</div>`;
   const wardenLine = () => `<div class="panel row">${face(game.warden, 'mid')}<p>${isYou(game.warden) ? 'You have set the watch as Warden.' : `<b>${name(game.warden)}</b> is Warden and has set the watch.`}</p></div>`;
-  const said = (i, html, n) => `<li style="--n:${n}">${face(i, 'mid')}<span class="bubble">${html}</span></li>`;
-  const council = () => (ui.talk.length ? `<ul class="talk">${ui.talk.map((t, n) => said(t.by, `<b>${name(t.by)}</b>${esc(t.text)}`, n)).join('')}</ul>` : '');
+  // One speech bubble, with the face of whoever it accuses beside it.
+  const said = (i, html, n, target) => {
+    const accuses = target !== null && target !== undefined;
+    return `<li style="--n:${n}">${face(i, 'mid', '', mood(i) || (accuses ? 'stern' : ''))}<span class="bubble">${html}</span>${accuses ? `<span class="accused" title="Accuses ${name(target)}">${face(target, 'small', '', mood(target))}</span>` : ''}</li>`;
+  };
+  const council = () => (ui.talk.length ? `<ul class="talk">${ui.talk.map((t, n) => said(t.by, `<b>${name(t.by)}</b>${esc(t.text)}`, n, t.target)).join('')}</ul>` : '');
   function votes() {
     const v = (latest().vote || {}).votes || {};
     return `<ul class="talk plainly">${voters().map((i) => `<li>${face(i, 'small')}<span>${name(i)} voted for ${v[i] === null || v[i] === undefined ? 'nobody' : `<b>${name(v[i])}</b>`}</span></li>`).join('')}</ul>`;
   }
+
+  // The bots at this table, and what they are like.
+  const company = () => `<section class="panel stack company" aria-labelledby="company"><h3 id="company">On watch with you</h3><ul class="people">${robots().map((i) => `<li>${face(i, 'mid')}<p><b>${name(i)}</b>${ui.people[i].about}</p></li>`).join('')}</ul></section>`;
 
   const SCREENS = {
     roles() {
@@ -236,16 +250,16 @@
         ? `<p class="lede">Sabotage the watch, let the temple's own bad omens take the blame, and get the Council to convict one of its own.</p>${partners.length ? `<div class="row">${partners.map((p) => face(p, 'mid')).join('')}<p>Your fellow Sith is <b>${list(partners.map(name))}</b>.${game.config.both ? ' If one of you is caught, the other plays on.' : ''}</p></div>` : '<p class="lede">You are alone in this.</p>'}`
         : `<p class="lede">${game.config.sith === 1 ? 'One person at this table is' : 'Two people at this table are'} secretly Sith. Work out who, and convince the others before the Shadow covers the sun.${game.config.both ? ' The Council has to catch both.' : ''}</p>`;
       return `<div class="curtain${me.isSith ? ' sith' : ''}"><div class="role">${flip(art.role(me.isSith), me.isSith ? 'Sith' : 'Jedi', true, true)}<div class="stack"><h2>${solo() ? 'You are' : `${name(i)}, you are`} ${me.isSith ? 'a Sith' : 'a loyal Jedi'}</h2>${text}
-        <button class="go" type="button" data-do="role-ok">${ui.queue.length > 1 ? 'Hide this and pass on' : solo() ? 'Begin the first vigil' : 'Hide this and begin'}</button></div></div></div>`;
+        <button class="go" type="button" data-do="role-ok">${ui.queue.length > 1 ? 'Hide this and pass on' : solo() ? 'Begin the first vigil' : 'Hide this and begin'}</button></div></div></div>${solo() ? company() : ''}`;
     },
     assign() {
       const seated = ui.draft.flat();
       const bench = engine.everyone(game).filter((i) => !seated.includes(i));
       const problem = engine.assignmentProblem(game, ui.draft);
-      return wrap(`<div class="panel stack"><h2>${isYou(game.warden) ? 'You are' : `${name(game.warden)} is`} Warden. Set the watch.</h2>
+      return wrap(`<div class="panel stack split"><div class="stack sheet"><h2>${isYou(game.warden) ? 'You are' : `${name(game.warden)} is`} Warden. Set the watch.</h2>
         <p class="lede soft">Choose a name to seat them in the chamber with the gold border. Choose a seated person to take them out again. The Warden takes back a spent Search card.</p>
-        <h3>Waiting for a seat</h3><div class="row bench">${bench.length ? bench.map((i) => person(i, `data-do="seat" data-i="${i}"`)).join('') : '<p class="soft">Everyone is seated.</p>'}</div>
-        <div class="row"><button class="go" type="button" data-do="assign-ok"${problem ? ' disabled' : ''}>Send them to their chambers</button><button class="plain" type="button" data-do="random">Seat at random</button>${problem && !bench.length ? `<p role="status">${problem}</p>` : ''}</div></div>
+        <h3>Waiting for a seat</h3><div class="row bench">${bench.length ? bench.map((i) => person(i, `data-do="seat" data-i="${i}"`)).join('') : '<p class="soft">Everyone is seated.</p>'}</div></div>
+        <div class="row dock"><button class="go" type="button" data-do="assign-ok"${problem ? ' disabled' : ''}>Send them to their chambers</button><button class="plain" type="button" data-do="random">Seat at random</button>${problem && !bench.length ? `<p role="status">${problem}</p>` : ''}</div></div>
         <div class="rooms">${ui.draft.map((g, k) => {
           const size = game.config.sizes[k];
           return `<section class="room${k === ui.room ? ' target' : ''}">${roomHead(game.rooms[k])}<div class="seats">${g.map((m) => person(m, `data-do="unseat" data-i="${m}"`)).join('')}${
@@ -271,9 +285,9 @@
         const text = !off ? special[kind] || CARD_TEXT[kind] : engine.SHARED.includes(kind) ? `Spent. It comes back when you are Warden${refill ? `, or sent to the ${refill.name}` : ''}.` : 'Spent for the rest of the game.';
         return `<button class="play" type="button" data-do="play" data-card="${kind}"${off ? ' disabled' : ''}>${art.card(kind)}<span class="sr">${CARD_NAME[kind]}.</span><small>${text}</small></button>`;
       };
-      return wrap(`${solo() ? rooms() : ''}<div class="panel stack"><h2>${solo() ? '' : `${name(i)}: `}You are in the ${c.name} with ${list(mates.map(name))}</h2>${rule && !solo() ? `<p>${rule}</p>` : ''}
-        <p class="soft">${solo() ? `${isYou(game.warden) ? 'You' : name(game.warden)} set this watch. ` : ''}${holders.length ? `${list(holders.map(name))} still ${holders.length === 1 ? 'holds' : 'hold'} a Search card.` : 'Nobody else in this chamber has a Search card left.'} Choose a card to play.</p>
-        <div class="hand">${['light', ...engine.SHARED].map(play).join('')}</div>${isSith ? `<h3>Cards only a Sith holds</h3><div class="hand">${['dark', ...engine.SITH_ONLY].map(play).join('')}</div>` : ''}</div>`);
+      return wrap(`${solo() ? rooms(undefined, i) : ''}<div class="panel stack split"><div class="stack sheet${solo() ? ' known' : ''}"><h2>${solo() ? '' : `${name(i)}: `}You are in the ${c.name} with ${list(mates.map(name))}</h2>${rule && !solo() ? `<p>${rule}</p>` : ''}
+        <p class="soft">${solo() ? `${isYou(game.warden) ? 'You' : name(game.warden)} set this watch. ` : ''}${holders.length ? `${list(holders.map(name))} still ${holders.length === 1 ? 'holds' : 'hold'} a Search card.` : 'Nobody else in this chamber has a Search card left.'} Choose a card to play.</p></div>
+        <div class="stack dock tray${isSith ? ' full' : ''}"><div class="hand">${['light', ...engine.SHARED].map(play).join('')}</div>${isSith ? `<h3>Cards only a Sith holds</h3><div class="hand">${['dark', ...engine.SITH_ONLY].map(play).join('')}</div>` : ''}<div class="picked" aria-live="polite"><p>Tap a card to see what it does.</p><button class="go" type="button" disabled>Play</button></div></div></div>`);
     },
     search() {
       const i = ui.queue[0];
@@ -305,10 +319,10 @@
       const next = game.shadow >= c.shadowGoal || game.light >= c.lightGoal ? 'See how it ends' : game.vigil < c.firstTribunal ? 'Start vigil 2' : 'Call the tribunal';
       const says = h.chambers.flatMap((x) => x.searches.map((q) => said(q.by, q.target === null
         ? `<b>${name(q.by)}</b>I searched, but everyone else in the ${x.name} was searching too. There was no card to look at.`
-        : `<b>${name(q.by)}</b>I searched ${name(q.target)}. The card was <strong>${q.says}</strong>.`, 0)));
+        : `<b>${name(q.by)}</b>I searched ${name(q.target)}. The card was <strong>${q.says}</strong>.`, 0, q.says === 'sabotage' ? q.target : null)));
       return wrap(`<div class="panel stack"><h2>${eclipse ? 'An Eclipse falls on the temple' : dark ? `${plural(dark, 'Dark card')} in the temple tonight` : 'A clean night'}</h2>
         <p class="lede soft">${rule} ${lit ? `${plural(lit, 'chamber')} kindled.` : 'No chamber kindled.'}</p></div>${rooms('open')}
-        <div class="panel stack">${says.length ? `<ul class="talk">${says.join('')}</ul>` : ''}${game.vigil < c.firstTribunal ? '<p class="soft">There is no tribunal on the first vigil.</p>' : ''}<button class="go" type="button" data-do="proceed">${next}</button></div>`);
+        <div class="panel stack split">${says.length || game.vigil < c.firstTribunal ? `<div class="stack sheet">${says.length ? `<ul class="talk">${says.join('')}</ul>` : ''}${game.vigil < c.firstTribunal ? '<p class="soft">There is no tribunal on the first vigil.</p>' : ''}</div>` : ''}<div class="dock"><button class="go" type="button" data-do="proceed">${next}</button></div></div>`);
     },
     // Before the vote: does anybody here want a duel?
     offer() {
@@ -316,15 +330,15 @@
       const by = challenger();
       const foes = engine.jury(game).filter((p) => p !== by);
       return wrap(`<div class="panel stack"><h2>The tribunal</h2>${council()}</div>
-        <form class="panel stack" data-form="challenge"><h2>${solo() ? 'Do you want a duel?' : 'Does anyone want a duel?'}</h2><p class="lede">There can be one before the vote. ${STAKES}</p>
+        <form class="panel stack split" data-form="challenge"><div class="stack sheet"><h2>${solo() ? 'Do you want a duel?' : 'Does anyone want a duel?'}</h2><p class="lede">There can be one before the vote. ${STAKES}</p>
         ${able.length > 1 ? `<fieldset class="choice"><legend>Who makes the challenge?</legend>${ballots('by', able)}</fieldset>` : ''}
         ${by === null ? '' : `<fieldset class="choice"><legend>Who do ${solo() ? 'you' : 'they'} challenge?</legend>${ballots('on', foes)}</fieldset>`}
-        <div class="row"><button class="go" type="submit"${daring() ? '' : ' disabled'}>Challenge them</button><button class="plain" type="button" data-do="no-duel">No duel</button></div></form>`);
+        </div><div class="row dock"><button class="go" type="submit"${daring() ? '' : ' disabled'}>Challenge them</button><button class="plain" type="button" data-do="no-duel">No duel</button></div></form>`);
     },
     challenged() {
       const { by, on } = game.duel;
       return wrap(`<div class="panel stack"><h2>The tribunal</h2>${council()}</div>
-        <div class="curtain council"><div class="row">${face(by, 'big')}${face(on, 'big')}</div><h2>${name(by)} challenges ${isYou(on) ? 'you' : name(on)} to a duel</h2><p class="lede">${STAKES}</p>
+        <div class="curtain council"><div class="row">${face(by, 'big', '', 'stern')}${face(on, 'big', '', 'worried')}</div><h2>${name(by)} challenges ${isYou(on) ? 'you' : name(on)} to a duel</h2><p class="lede">${STAKES}</p>
         <button class="go" type="button" data-do="fight">${[by, on].some((i) => game.players[i].human) ? 'Choose your moves' : 'Watch the duel'}</button></div>`);
     },
     pick() {
@@ -343,14 +357,14 @@
     },
     unmask() {
       const { loser } = bout();
-      return `<div class="council moment">${face(loser, 'huge')}<h2>${isYou(loser) ? 'You lose' : `${name(loser)} loses`} the duel</h2><p class="lede">${isYou(loser) ? 'You turn over your role. You are' : `${name(loser)} turns over their role. ${name(loser)} is`}&hellip;</p><button class="plain" type="button" data-do="skip">Reveal now</button></div>`;
+      return `<div class="council moment">${face(loser, 'huge', '', 'shocked')}<h2>${isYou(loser) ? 'You lose' : `${name(loser)} loses`} the duel</h2><p class="lede">${isYou(loser) ? 'You turn over your role. You are' : `${name(loser)} turns over their role. ${name(loser)} is`}&hellip;</p><button class="plain" type="button" data-do="skip">Reveal now</button></div>`;
     },
     // A Jedi lost the duel, so the night goes on, unless the Shadow is full.
     yielded() {
       const d = latest().duel;
       const you = isYou(d.loser);
       const ended = game.phase === 'over';
-      return wrap(`<div class="curtain"><div class="role">${face(d.loser, 'huge')}<div class="stack"><h2>${you ? 'You are' : `${name(d.loser)} is`} a loyal Jedi</h2>
+      return wrap(`<div class="curtain"><div class="role">${face(d.loser, 'huge', '', 'sad')}<div class="stack"><h2>${you ? 'You are' : `${name(d.loser)} is`} a loyal Jedi</h2>
         <p class="lede">The Shadow moves ${plural(d.steps, 'step')}, because ${you ? 'you' : 'they'} ${d.loser === d.by ? 'made the challenge and lost it' : 'lost the duel'}.${ended ? '' : ` ${you ? 'You stay' : 'They stay'} on watch, but cannot vote or duel again.`}</p>
         <button class="go" type="button" data-do="yield-ok">${ended ? 'See how it ends' : 'On to the vote'}</button></div></div>${ring(d, true)}</div>`);
     },
@@ -362,10 +376,10 @@
       const { duel } = latest();
       return wrap(`<div class="panel stack"><h2>The tribunal</h2><p class="lede"><b>${majority()} votes convict.</b> ${!game.config.both ? 'A conviction ends the game: name a Sith and the Jedi win, name a Jedi and the Sith win.' : game.out.length ? 'One Sith is left. Name them and the Jedi win. Name a Jedi and the Sith win.' : 'There are two Sith to find. Name one and the hunt goes on for the other. Name a Jedi and the Sith win.'}</p>
         ${duel ? `<p>${name(duel.loser)} lost the duel and is a Jedi, so ${voters().length === 1 ? 'only one person' : `${voters().length} people`} can vote.</p>` : ''}${council()}</div>
-        <form class="panel stack" data-form="vote">${!humans().length ? '<p class="soft">You were caught, so you have no vote.</p>' : solo()
+        <form class="panel stack split" data-form="vote"><div class="stack sheet">${!humans().length ? '<p class="soft">You were caught, so you have no vote.</p>' : solo()
           ? `<fieldset class="choice"><legend>Who do you accuse out loud?</legend>${poll('accuse', me)}</fieldset>${mute.length ? '<p class="soft">You lost a duel, so you have no vote. The others still hear your accusation before they cast theirs.</p>' : `<fieldset class="choice"><legend>Who do you vote to convict?</legend>${poll(`v${me}`, me)}</fieldset><p class="soft">The others hear your accusation before they vote.</p>`}`
           : `<p class="lede">Talk it over. Then, on three, everyone points at a suspect or keeps their hands down. Enter the votes.${robots().length ? ' Bots see who you point at before they vote.' : ''}</p>${mute.length ? `<p class="soft">${list(mute.map(name))} lost a duel and cannot vote.</p>` : ''}${able.map((h) => `<fieldset class="choice"><legend>${name(h)} votes for</legend>${poll(`v${h}`, h)}</fieldset>`).join('')}`}
-        <button class="go" type="submit">Count the votes</button></form>`);
+        </div><div class="dock"><button class="go" type="submit">Count the votes</button></div></form>`);
     },
     counting() {
       return `<div class="curtain council"><h2>The Council votes</h2><p class="lede">${majority()} votes convict.</p>
@@ -374,7 +388,7 @@
     },
     verdict() {
       const { convicted } = latest().vote;
-      return `<div class="council moment">${face(convicted, 'huge')}<h2>The Council convicts ${name(convicted)}</h2><p class="lede">There is no taking it back. ${name(convicted)} is&hellip;</p><button class="plain" type="button" data-do="skip">Reveal now</button></div>`;
+      return `<div class="council moment">${face(convicted, 'huge', '', 'shocked')}<h2>The Council convicts ${name(convicted)}</h2><p class="lede">There is no taking it back. ${name(convicted)} is&hellip;</p><button class="plain" type="button" data-do="skip">Reveal now</button></div>`;
     },
     counted() {
       return wrap(`<div class="panel stack"><h2>No majority</h2><p class="lede">The Council could not agree, so the watch goes on.</p>${votes()}<button class="go" type="button" data-do="next">Start vigil ${game.vigil}</button></div>`);
@@ -387,7 +401,7 @@
       const partner = solo() && !isYou(convicted) && game.players[dealt().find(isYou)].isSith;
       const rest = isYou(convicted) ? 'You leave the table, but your fellow Sith plays on. If they win, so do you.'
         : partner ? 'They leave the table, and you are on your own now.' : 'They leave the table, but the other Sith is still sitting at it.';
-      return wrap(`<div class="curtain"><div class="role">${face(convicted, 'huge is-sith')}<div class="stack"><h2>${isYou(convicted) ? 'You are' : `${name(convicted)} is`} a Sith</h2>
+      return wrap(`<div class="curtain"><div class="role">${face(convicted, 'huge is-sith', '', 'stern')}<div class="stack"><h2>${isYou(convicted) ? 'You are' : `${name(convicted)} is`} a Sith</h2>
         <p class="lede">${vote ? 'The Council was right.' : `${isYou(convicted) ? 'You' : 'They'} lost the duel, and that is as good as a conviction.`} ${eased ? `The Shadow falls back ${plural(eased, 'step')}. ` : ''}${rest}</p><button class="go" type="button" data-do="next">Start vigil ${game.vigil}</button></div></div>${vote ? '' : ring(duel, true)}</div>`);
     },
     over() {
@@ -403,11 +417,42 @@
       }[game.reason]();
       const mine = solo() ? (game.players[dealt().find(isYou)].isSith === !won ? 'You win. ' : 'You lose. ') : '';
       return wrap(`<div class="curtain${won ? '' : ' sith'}"><h2>${mine}The ${won ? 'Jedi hold the temple' : 'Sith take the temple'}</h2><p class="lede">${why} ${sith.length === 1 ? 'The Sith was:' : 'The Sith were:'}</p>
-        <div class="culprits">${sith.map((i) => `<div class="who" style="width:9rem">${face(i, 'big is-sith')}<span class="name" style="font-size:1.05rem"><b>${name(i)}</b>${isYou(i) ? ' (you)' : ''}</span></div><div class="played">${game.secrets.filter((v) => v[i]).map((v, k) => `<figure>${art.card(v[i])}<figcaption>Vigil ${k + 1}<span class="sr">: ${CARD_NAME[v[i]]}</span></figcaption></figure>`).join('')}</div>`).join('')}</div>
-        <button class="go" type="button" data-do="again">Play again with this table</button></div>
-        ${ui.gain ? gained(ui.gain) : ''}${last.vote ? `<div class="panel stack"><h3>The final vote</h3>${votes()}</div>` : last.duel ? `<div class="panel stack"><h3>The last duel</h3>${ring(last.duel, true)}</div>` : ''}<div class="panel"><p>The record now shows who really sabotaged, and when.</p></div>`);
+        <div class="culprits">${sith.map((i) => `<div class="who" style="width:9rem">${face(i, 'big is-sith', '', won ? 'sad' : 'smug')}<span class="name" style="font-size:1.05rem"><b>${name(i)}</b>${isYou(i) ? ' (you)' : ''}</span></div><div class="played">${game.secrets.filter((v) => v[i]).map((v, k) => `<figure>${art.card(v[i])}<figcaption>Vigil ${k + 1}<span class="sr">: ${CARD_NAME[v[i]]}</span></figcaption></figure>`).join('')}</div>`).join('')}</div>
+        <div class="row"><button class="go" type="button" data-do="again">Play again with new faces</button><button class="plain" type="button" data-do="rematch">Same table again</button></div></div>
+        ${ui.gain ? gained(ui.gain) : ''}${lookBack()}${last.vote ? `<div class="panel stack"><h3>The final vote</h3>${votes()}</div>` : last.duel ? `<div class="panel stack"><h3>The last duel</h3>${ring(last.duel, true)}</div>` : ''}`);
     },
   };
+
+  // ---------- how the night went ----------
+  const aCard = (k) => `${k === 'eclipse' ? 'an' : 'a'} ${CARD_NAME[k]}`;
+  const TRUTHS = {
+    sabotage: (t) => `<b>${name(t.by)}</b> sabotaged the ${t.room} with ${aCard(t.card)}.`,
+    hid: (t) => `<b>${name(t.by)}</b> lay low in the ${t.room} and played ${aCard(t.card)}.`,
+    lied: (t) => `<b>${name(t.by)}</b> lied about ${name(t.on)}'s card. It was ${aCard(t.card)}, and they reported ${t.says === 'clean' ? 'it clean' : 'sabotage'}.`,
+    fooled: (t) => `<b>${name(t.by)}</b> searched ${name(t.on)} and was fooled by the Veil.`,
+    found: (t) => `<b>${name(t.by)}</b> searched ${name(t.on)} and caught the ${CARD_NAME[t.card]}.`,
+  };
+  function outcome(v) {
+    if (!v.vote) return '';
+    const { tally, convicted, wasSith } = v.vote;
+    if (convicted !== null) return `The Council convicted <b>${name(convicted)}</b>, ${wasSith ? 'a Sith' : 'a loyal Jedi'}, with ${plural(tally[convicted], 'vote')}.`;
+    const named = Object.keys(tally).sort((a, b) => tally[b] - tally[a]);
+    return named.length ? `The Council could not agree. ${named.map((i) => `${name(i)} had ${plural(tally[i], 'vote')}`).join(', ')}.` : 'Nobody voted to convict.';
+  }
+  function lookBack() {
+    const { nights, pointed: p } = recap.tell(game);
+    const sum = !p ? 'The record never settled on one person.'
+      : `${p.since === 1 ? 'From the very first vigil' : `From vigil ${p.since}`}, the record pointed at <b>${list(p.who.map(name))}</b> more than anybody else. ${p.right === p.who.length ? 'It was right.' : p.right ? 'It was half right.' : p.who.length > 1 ? 'It was wrong about them both.' : `It was wrong: ${isYou(p.who[0]) ? 'you were' : 'that was'} a loyal Jedi.`}`;
+    const order = dealt().sort((a, b) => Number(game.players[b].isSith) - Number(game.players[a].isSith) || a - b);
+    const cell = (x) => (x === null ? '<td class="gone">Caught</td>' : `<td style="--heat:${x.toFixed(2)}">${Math.round(100 * x)}%</td>`);
+    return `<section class="panel stack recap" aria-labelledby="recap"><h2 id="recap">How the night went</h2><p class="lede">${sum}</p>
+      <h3>Who looked guilty</h3><p class="soft">The odds that each person was a Sith, going only by what the whole table could see after each vigil's cards.</p>
+      <div class="scroll"><table class="heat${nights.length > 4 ? ' long' : ''}"><thead><tr><th scope="col">Player</th>${nights.map((v) => `<th scope="col"><span class="word">Vigil </span>${v.vigil}</th>`).join('')}</tr></thead>
+        <tbody>${order.map((i) => `<tr class="${game.players[i].isSith ? 'was-sith' : ''}"><th scope="row"><span class="named">${face(i, 'small')}<span>${name(i)}${isYou(i) ? ' (you)' : ''}${game.players[i].isSith ? '<br><b class="sith-tag">Sith</b>' : ''}</span></span></th>${nights.map((v) => cell(v.suspicion[i])).join('')}</tr>`).join('')}</tbody></table></div>
+      <h3>What really happened</h3><ol class="nights">${nights.map((v) => `<li><h4>Vigil ${v.vigil} <span class="soft">Light +${v.light}, Shadow +${v.shadow}</span></h4>
+        <ul>${v.truths.map((t) => `<li>${face(t.by, 'small', '', t.kind === 'fooled' ? 'worried' : '')}<span>${TRUTHS[t.kind](t)}</span></li>`).join('')}</ul>
+        ${v.duel ? `<p>${name(v.duel.by)} challenged ${name(v.duel.on)} to a duel. ${name(v.duel.loser)} lost, and was a ${v.duel.wasSith ? 'Sith' : 'Jedi'}.</p>` : ''}${v.vote ? `<p>${outcome(v)}</p>` : ''}</li>`).join('')}</ol></section>`;
+  }
 
   // ---------- the player's rank, records and achievements ----------
   const pct = (part, whole) => (whole ? Math.round((100 * part) / whole) : 0);
@@ -472,24 +517,35 @@
   }
   const day = (at) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
+  const about = () => { const p = cast.byId(setup.met); return `<b>${p.name}</b> ${p.about}`; };
   function home() {
-    const seat = (i) => `<div>${face(i, 'small')}<input type="text" name="n${i}" maxlength="18" aria-label="Name for seat ${i + 1}" placeholder="${CAST[i]}" value="${esc(setup.seats[i].name)}"><button class="plain dice" type="button" data-do="name" data-field="n${i}" aria-label="Random name for seat ${i + 1}" title="Random name">${DICE}</button><select name="h${i}" aria-label="Seat ${i + 1} is played by"><option value="1"${setup.seats[i].human ? ' selected' : ''}>Person</option><option value=""${setup.seats[i].human ? '' : ' selected'}>Bot</option></select></div>`;
+    const { sith } = engine.SETUPS[setup.count];
+    const seat = (i) => `<div><b class="seat-no" aria-hidden="true">${i + 1}</b><input type="text" name="n${i}" maxlength="18" aria-label="Name for seat ${i + 1}" placeholder="Surprise me" value="${esc(setup.seats[i].name)}"><button class="plain dice" type="button" data-do="name" data-field="n${i}" aria-label="Random name for seat ${i + 1}" title="Random name">${DICE}</button><select name="h${i}" aria-label="Seat ${i + 1} is played by"><option value="1"${setup.seats[i].human ? ' selected' : ''}>Person</option><option value=""${setup.seats[i].human ? '' : ' selected'}>Bot</option></select></div>`;
     const people = setup.seats.slice(0, setup.count).flatMap((s, i) => (s.human ? [i] : []));
     const mine = `<div class="field"><label for="me">Whose records does this game count for?</label><select id="me" name="me"><option value="">Nobody</option>${people.map((i) => `<option value="${i}"${setup.me === i ? ' selected' : ''}>${callsign()}, in seat ${i + 1}</option>`).join('')}</select></div>`;
     const radio = (field, value, label) => `<label><input type="radio" name="${field}" value="${value}"${String(setup[field]) === String(value) ? ' checked' : ''}>${label}</label>`;
-    return `<div class="home-grid"><div class="stack"><h1>${art.wordmark()}</h1><h2>${engine.SETUPS[setup.count].sith === 1 ? 'One of the Jedi on watch tonight is a Sith.' : 'Two of the Jedi on watch tonight are Sith.'}</h2><p class="lede">Send people to guard the temple in small groups. When a chamber goes Dark, was it a bad omen or a traitor? ${engine.SETUPS[setup.count].sith > 1 && setup.hunt === 'both' ? 'The Council has to find them both, and one wrong name ends it.' : 'The Council gets one conviction, so be sure.'}</p>
-      <div class="cast" aria-hidden="true">${CAST.slice(0, setup.count).map((_, i) => face(i)).join('')}</div></div>
+    const sides = {
+      any: sith === 1 ? 'Dealt at random. One Sith hides at this table.' : 'Dealt at random. Two Sith hide at this table, and they know each other.',
+      jedi: sith === 1 ? 'You are loyal. Somebody else is the Sith.' : 'You are loyal. Two of the others are Sith.',
+      sith: sith === 1 ? 'You are the only Sith.' : 'You are a Sith, with a partner at the table.',
+    };
+    const chosen = [`Duels ${setup.duels}`, `room powers ${setup.powers}`, sith > 1 && `convict ${setup.hunt === 'both' ? 'both' : 'either'} Sith`].filter(Boolean).join(', ');
+    return `<div class="home-grid"><div class="stack"><h1>${art.wordmark()}</h1><h2>${sith === 1 ? 'One of the Jedi on watch tonight is a Sith.' : 'Two of the Jedi on watch tonight are Sith.'}</h2><p class="lede">Send people to guard the temple in small groups. When a chamber goes Dark, was it a bad omen or a traitor? ${sith > 1 && setup.hunt === 'both' ? 'The Council has to find them both, and one wrong name ends it.' : 'The Council gets one conviction, so be sure.'}</p></div>
       <form class="panel stack" data-form="start"><fieldset class="choice"><legend>How are you playing?</legend><div class="chips">${radio('mode', 'solo', 'Alone, with bots')}${radio('mode', 'pass', 'Together, passing one device')}</div></fieldset>
-      <fieldset class="choice"><legend>Seats at the table</legend><div class="chips">${[5, 6, 7, 8].map((n) => radio('count', n, n)).join('')}</div></fieldset>
-      <p class="soft">${engine.SETUPS[setup.count].sith === 1 ? 'One Sith hides at this table.' : 'Two Sith hide at this table, and they know each other.'}</p>
-      ${engine.SETUPS[setup.count].sith > 1 ? `<fieldset class="choice"><legend>The Jedi must convict</legend><div class="chips">${radio('hunt', 'one', 'Either Sith')}${radio('hunt', 'both', 'Both Sith')}</div></fieldset>
-      <p class="soft">${setup.hunt === 'both' ? `A longer game. The first Sith caught leaves the table, the Shadow falls back ${engine.BOTH.relief} steps, and the other plays on.` : 'One conviction ends the game, right or wrong.'}</p>` : ''}
-      <fieldset class="choice"><legend>Duels</legend><div class="chips">${radio('duels', 'on', 'On')}${radio('duels', 'off', 'Off')}</div></fieldset>
-      <p class="soft">${setup.duels === 'on' ? 'Before each vote, one player can challenge another. The loser has to show their role.' : 'The Council settles everything with a vote.'}</p>
-      <fieldset class="choice"><legend>Room powers</legend><div class="chips">${radio('powers', 'on', 'On')}${radio('powers', 'off', 'Off')}</div></fieldset>
-      <p class="soft">${setup.powers === 'on' ? 'Every room bends one rule, and says which. The temple picks new rooms each game.' : 'The temple picks new rooms each game, and they all play the same.'}</p>
-      ${setup.mode === 'solo' ? `<div class="field"><label for="you">Your Jedi's name this game</label><div class="with-dice"><input type="text" id="you" name="you" maxlength="18" value="${esc(setup.you)}" placeholder="${CAST[0]}"><button class="plain dice" type="button" data-do="name" data-field="you">${DICE} Random name</button></div></div>` : `<div class="seatlist">${Array.from({ length: setup.count }, (_, i) => seat(i)).join('')}</div>${mine}`}
-      <div class="row"><button class="go" type="submit">Take your seats</button><button class="plain" type="button" data-do="rules">How to play</button></div></form>${playerCard()}</div>`;
+      <fieldset class="choice"><legend>Seats at the table</legend><div class="chips">${Object.keys(engine.SETUPS).map((n) => radio('count', n, n)).join('')}</div></fieldset>
+      ${setup.mode === 'solo' ? `<fieldset class="choice"><legend>Your side</legend><div class="chips">${radio('side', 'any', 'Random')}${radio('side', 'jedi', 'Jedi')}${radio('side', 'sith', 'Sith')}</div><p class="soft">${sides[setup.side]}</p></fieldset>
+      <div class="field"><label for="you">Your Jedi's name this game</label><div class="with-dice"><input type="text" id="you" name="you" maxlength="18" value="${esc(setup.you)}" placeholder="Surprise me"><button class="plain dice" type="button" data-do="name" data-field="you">${DICE} Random name</button></div></div>`
+    : `<p class="soft">${sides.any}</p><div class="seatlist">${Array.from({ length: setup.count }, (_, i) => seat(i)).join('')}</div>${mine}`}
+      <details class="options"${setup.more ? ' open' : ''}><summary><b>Game options</b> <span class="soft">${chosen}</span></summary><div class="stack">
+      ${sith > 1 ? `<fieldset class="choice"><legend>The Jedi must convict</legend><div class="chips">${radio('hunt', 'one', 'Either Sith')}${radio('hunt', 'both', 'Both Sith')}</div>
+      <p class="soft">${setup.hunt === 'both' ? `A longer game. The first Sith caught leaves the table, the Shadow falls back ${engine.BOTH.relief} steps, and the other plays on.` : 'One conviction ends the game, right or wrong.'}</p></fieldset>` : ''}
+      <fieldset class="choice"><legend>Duels</legend><div class="chips">${radio('duels', 'on', 'On')}${radio('duels', 'off', 'Off')}</div>
+      <p class="soft">${setup.duels === 'on' ? 'Before each vote, one player can challenge another. The loser has to show their role.' : 'The Council settles everything with a vote.'}</p></fieldset>
+      <fieldset class="choice"><legend>Room powers</legend><div class="chips">${radio('powers', 'on', 'On')}${radio('powers', 'off', 'Off')}</div>
+      <p class="soft">${setup.powers === 'on' ? 'Every room bends one rule, and says which. The temple picks new rooms each game.' : 'The temple picks new rooms each game, and they all play the same.'}</p></fieldset></div></details>
+      <div class="row dock"><button class="go" type="submit">Take your seats</button><button class="plain" type="button" data-do="rules">How to play</button></div></form>${playerCard()}
+      <section class="panel stack gallery" aria-labelledby="gallery"><h2 id="gallery">Who keeps the watch</h2><p class="soft">Each game seats different people. Pick a face to see what they are like.</p>
+      <div class="cast">${cast.PEOPLE.map((p) => `<button type="button" data-do="meet" data-id="${p.id}" aria-label="${p.name}" aria-pressed="${p.id === setup.met}">${portrait(p.id, 'mid')}</button>`).join('')}</div><p class="about" aria-live="polite">${about()}</p></section></div>`;
   }
 
   function drawRules() {
@@ -539,6 +595,8 @@
     if (step === 'over') recordGame();
     ui.open = false;
     ui.turned = false;
+    ui.picked = null;
+    document.body.classList.remove('reading');
     if (calm.matches) {
       if (step === 'counting') { afterCount(); return; }
       if (step === 'verdict') { afterVerdict(); return; }
@@ -653,10 +711,11 @@
   async function playCount() {
     const mine = run;
     const { votes: cast } = latest().vote;
+    const order = engine.shuffle(voters(), Math.random);
     const seat = (i) => $(`.juror[data-i="${i}"]`, app);
     const tally = {};
     await pause(800);
-    for (const v of engine.shuffle(voters(), Math.random)) {
+    for (const v of order) {
       if (mine !== run) return;
       const t = cast[v];
       seat(v).classList.add('speaking');
@@ -667,6 +726,7 @@
         tally[t] = (tally[t] || 0) + 1;
         $('.pile', seat(t)).insertAdjacentHTML('beforeend', face(v, 'small'));
         $('.count', seat(t)).textContent = tally[t];
+        $('.face.big', seat(t)).classList.add(tally[t] >= majority() ? 'shocked' : 'worried');
         sound.play(tally[t] === majority() ? 'gavel' : 'vote');
         if (tally[t] === majority()) { seat(t).classList.add('condemned'); jolt(); }
       }
@@ -738,16 +798,24 @@
   }
 
   // ---------- running the game ----------
-  // `me` is the seat this game is recorded for, or null for nobody.
-  function begin(names, isHuman, me) {
+  // `seats` is a list of { name, human }, where a blank name means the character's own.
+  // `me` is the seat this game is recorded for, or null for nobody. `people` keeps the characters from an earlier game.
+  function begin(seats, me, people) {
     const rng = engine.makeRng((Math.random() * 2 ** 32) >>> 0);
-    game = engine.createGame({ names, humans: isHuman, rng, config: { powers: setup.powers === 'on', both: setup.hunt === 'both', duels: setup.duels === 'on' } });
-    ui = { me, recorded: false, gain: null, step: 'roles', queue: [], open: false, turned: false, revealed: true, shown: { light: 0, shadow: 0 }, draft: [], room: 0, talk: [], form: {}, moves: [], waiting: [], marks: names.map(() => 0), minds: names.map(() => bots.createMind(names.length, rng)), rng };
+    const drawn = people || cast.draw(seats.length, rng, seats.map((s) => s.name));
+    const alone = seats.filter((s) => s.human).length === 1 && setup.mode === 'solo';
+    game = engine.createGame({
+      names: seats.map((s, i) => s.name || drawn[i].name), humans: seats.map((s) => s.human), rng,
+      side: alone && setup.side !== 'any' ? { seat: seats.findIndex((s) => s.human), sith: setup.side === 'sith' } : null,
+      config: { powers: setup.powers === 'on', both: setup.hunt === 'both', duels: setup.duels === 'on' },
+    });
+    ui = { me, seats, people: drawn, recorded: false, gain: null, step: 'roles', queue: [], open: false, turned: false, revealed: true, picked: null, shown: { light: 0, shadow: 0 }, draft: [], room: 0, talk: [], form: {}, moves: [], waiting: [], marks: seats.map(() => 0), minds: drawn.map((p) => bots.createMind(seats.length, rng, p)), rng };
     ui.queue = humans();
     sound.play('card');
     turnTo();
   }
   function toAssign() {
+    ui.talk = []; // last night's accusations have been dealt with
     sound.play('bell');
     banner(`Vigil ${game.vigil}`, isYou(game.warden) ? 'You are Warden' : `${name(game.warden)} is Warden`);
     if (game.players[game.warden].human) {
@@ -783,9 +851,9 @@
     ui.form = {};
     ui.talk = [];
     engine.shuffle(robots(), ui.rng).forEach((by) => {
-      const said = bots.speak(view(by), ui.minds[by], ui.rng, ui.talk.map((t) => t.text));
+      const said = bots.speak(view(by), ui.minds[by], ui.rng);
       if (said.target !== null) engine.accuse(game, by, said.target);
-      ui.talk.push({ by, text: said.text });
+      ui.talk.push({ by, text: said.text, target: said.target });
     });
     // The Warden can ask for a duel first, and then everyone in turn. Bots seated before the first person ask before they do.
     const order = engine.canDuel(game) ? engine.challengers(game) : [];
@@ -853,7 +921,20 @@
       if (game.phase === 'over') recordGame(); // left while the last votes were still being counted
       game = null; ui = null; run += 1; draw();
     },
-    again: () => begin(game.players.map((p) => p.name), game.players.map((p) => p.human), ui.me),
+    again: () => begin(ui.seats, ui.me),
+    rematch: () => begin(ui.seats, ui.me, ui.people),
+    // The record is a drawer on narrow screens.
+    record: () => {
+      const open = document.body.classList.toggle('reading');
+      const tab = $('.open-record');
+      if (tab) tab.setAttribute('aria-expanded', open);
+      $(open ? '.shut' : '.open-record').focus({ preventScroll: true });
+    },
+    meet: (d) => {
+      setup.met = d.id;
+      app.querySelectorAll('[data-do=meet]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === d.id));
+      $('.about', app).innerHTML = about();
+    },
     open: () => { ui.open = true; draw('1'); focusTop(); },
     turn: () => { ui.turned = true; draw('turn'); focusTop(); },
     skip: () => ({ reveal: () => { soundVigil(); finishReveal(); }, counting: afterCount, verdict: afterVerdict, duel: afterClash, unmask: afterUnmask })[ui.step](),
@@ -877,10 +958,12 @@
     'assign-ok': () => { engine.assign(game, ui.draft); if (solo()) toAct(); else turnTo('watch'); },
     'watch-ok': toAct,
     play: (d) => {
+      if (phone.matches && !d.sure) { pick(d.card); return; }
       const i = ui.queue.shift();
       engine.act(game, i, d.card);
       if (ui.queue.length) turnTo(); else afterCards();
     },
+    'play-picked': () => DO.play({ card: ui.picked, sure: true }),
     look: (d) => { engine.search(game, ui.queue[0], Number(d.i)); draw('turn'); focusTop(); },
     report: (d) => {
       engine.report(game, ui.queue.shift(), d.card);
@@ -910,7 +993,7 @@
     name: (d) => {
       const form = $('[data-form=start]');
       const taken = [...form.querySelectorAll('input[type=text]')].map((x) => x.value);
-      form.elements[d.field].value = namer.randomName(Math.random, [...taken, ...CAST]);
+      form.elements[d.field].value = namer.randomName(Math.random, [...taken, ...cast.PEOPLE.map((p) => p.name)]);
       keepNames(form);
     },
     mark: (d) => {
@@ -922,11 +1005,23 @@
     },
   };
 
+  // On a phone the cards are too small to explain themselves, so the first tap says what one does.
+  function pick(card) {
+    ui.picked = card;
+    app.querySelectorAll('.play').forEach((b) => b.setAttribute('aria-pressed', b.dataset.card === card));
+    $('.picked', app).innerHTML = `<p>${$(`.play[data-card=${card}] small`, app).innerHTML}</p><button class="go" type="button" data-do="play-picked">Play<span class="sr"> ${CARD_NAME[card]}</span></button>`;
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('reading')) DO.record();
+  });
   document.addEventListener('click', (e) => {
     sound.wake();
+    // Tapping anywhere outside the open record puts it away, and does nothing else.
+    if (document.body.classList.contains('reading') && !e.target.closest('.record-panel')) { DO.record(); return; }
     const b = e.target.closest('[data-do]');
     if (!b || b.disabled) return;
-    if (PRESS[b.dataset.do]) sound.play(PRESS[b.dataset.do]);
+    if (PRESS[b.dataset.do]) sound.play(b.dataset.do === 'play' && phone.matches ? 'tap' : PRESS[b.dataset.do]);
     DO[b.dataset.do](b.dataset);
   });
   [rules, records].forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
@@ -942,7 +1037,7 @@
       $(`[name=${field}]:checked`).focus({ preventScroll: true });
     }
     else if (field === 'player') rename(value);
-    else if (['mode', 'count', 'powers', 'hunt', 'duels'].includes(field)) {
+    else if (['mode', 'count', 'side', 'powers', 'hunt', 'duels'].includes(field)) {
       keepNames(f);
       setup[field] = field === 'count' ? Number(value) : value;
       draw();
@@ -962,6 +1057,7 @@
   }
   function keepNames(f) {
     const data = new FormData(f);
+    setup.more = $('.options', f).open;
     if (data.has('you')) setup.you = data.get('you');
     if (data.has('me')) setup.me = data.get('me') === '' ? null : Number(data.get('me'));
     setup.seats.forEach((s, i) => { if (data.has(`n${i}`)) { s.name = data.get(`n${i}`); s.human = !!data.get(`h${i}`); } });
@@ -973,10 +1069,10 @@
     if (e.target.dataset.form === 'player') { e.target.elements.player.blur(); return; } // leaving the field saves it
     keepNames(e.target);
     const seats = setup.seats.slice(0, setup.count);
-    if (setup.mode === 'solo') begin(seats.map((_, i) => (i === 0 && setup.you.trim()) || CAST[i]), seats.map((_, i) => i === 0), 0);
+    if (setup.mode === 'solo') begin(seats.map((_, i) => ({ name: i === 0 ? setup.you.trim() : '', human: i === 0 })), 0);
     else {
       if (!seats.some((s) => s.human)) seats[0].human = true;
-      begin(seats.map((s, i) => s.name.trim() || CAST[i]), seats.map((s) => s.human), setup.me !== null && seats[setup.me] && seats[setup.me].human ? setup.me : null);
+      begin(seats.map((s) => ({ name: s.name.trim(), human: s.human })), setup.me !== null && seats[setup.me] && seats[setup.me].human ? setup.me : null);
     }
   });
 

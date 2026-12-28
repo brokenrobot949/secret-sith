@@ -30,6 +30,21 @@ test('deals the right number of Sith at every table size', () => {
   assert.throws(() => engine.createGame({ names: names(9) }));
 });
 
+test('one player can choose a side, and everybody else is still dealt at random', () => {
+  [5, 6, 7, 8].forEach((n) => [0, n - 1].forEach((seat) => [true, false].forEach((sith) => {
+    const partners = new Set();
+    for (let seed = 0; seed < 200; seed++) {
+      const s = engine.createGame({ names: names(n), seed, side: { seat, sith } });
+      const dealt = s.players.flatMap((p, i) => (p.isSith ? [i] : []));
+      assert.equal(dealt.length, engine.SETUPS[n].sith);
+      assert.equal(s.players[seat].isSith, sith);
+      assert.equal(s.players[seat].once.includes('veil'), sith);
+      dealt.filter((i) => i !== seat).forEach((i) => partners.add(i));
+    }
+    assert.equal(partners.size, sith && engine.SETUPS[n].sith === 1 ? 0 : n - 1);
+  })));
+});
+
 test('a chamber kindles when two people keep the Light and no Dark turns up', () => {
   const s = game(ALL_LIGHT);
   watch(s, [[0, 1, 2], [3, 4]], { 2: 'ward', 3: 'search' });
