@@ -253,9 +253,10 @@
   ];
   const byId = (id) => PEOPLE.find((p) => p.id === id);
 
+  const plain = (name) => (name || '').trim().replace(/\s+/g, ' ').toLowerCase();
   // Picks a table of n different people. `names` can ask for somebody by name: that seat gets them, and nobody else does.
   function draw(n, rng, names) {
-    const asked = Array.from({ length: n }, (_, i) => PEOPLE.find((p) => names && p.name === names[i]));
+    const asked = Array.from({ length: n }, (_, i) => PEOPLE.find((p) => names && plain(p.name) === plain(names[i])));
     const rest = PEOPLE.filter((p) => !asked.includes(p));
     return asked.map((p, i) => (p && asked.indexOf(p) === i ? p : rest.splice(Math.floor(rng() * rest.length), 1)[0]));
   }

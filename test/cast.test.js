@@ -64,6 +64,8 @@ test('asking for a character by name gets them, in that seat and no other', () =
     assert.equal(table[1].id, 'sorrel');
     assert.equal(new Set(table).size, 6);
   }
+  // However it was typed.
+  ['sorrel vane', 'SORREL VANE', ' Sorrel  Vane '].forEach((typed) => assert.equal(draw(5, rng, ['', '', typed])[2].id, 'sorrel', typed));
 });
 
 test('a number at the start of a sentence gets a capital', () => {
