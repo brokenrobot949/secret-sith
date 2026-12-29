@@ -209,6 +209,7 @@
     const reports = history.flatMap((v) => v.chambers.flatMap((c) => c.searches.filter((q) => q.target !== null)
       .map((q) => `<li>Vigil ${v.vigil}: ${name(q.by)} searched ${name(q.target)} and reported <b>${q.says}</b>.${c.power.honest ? ` Nobody can lie in the ${c.name}.` : ''}</li>`)));
     const duels = history.filter((v) => v.duel).map(({ vigil, duel: d }) => `<li>Vigil ${vigil}: ${name(d.by)} challenged ${name(d.on)}. <b>${name(d.loser)}</b> lost, and is a ${d.wasSith ? 'Sith' : 'Jedi'}.</li>`);
+    const ruled = game.rooms.filter((r) => r.rule);
     const marks = solo() && !over;
     const known = (i) => over || game.out.includes(i) || game.unmasked.includes(i); // whose role is on the table
     return `<aside class="panel stack record-panel" id="record" aria-labelledby="rec"><div class="row"><h2 id="rec">The record</h2><button type="button" class="plain shut" data-do="record">Close</button></div>
@@ -217,7 +218,7 @@
       <tbody>${dealt().map((i) => `<tr><th scope="row"><span class="named">${face(i, 'small')}<span>${name(i)}${isYou(i) ? ' (you)' : ''}${known(i) ? `<br><b class="${game.players[i].isSith ? 'sith-tag' : ''}">${game.players[i].isSith ? 'Sith' : 'Jedi'}</b>` : ''}</span></span></th>${
         marks ? `<td>${isYou(i) || known(i) ? '' : `<button type="button" class="mark" data-do="mark" data-i="${i}" data-v="${ui.marks[i]}" aria-label="${markLabel(i)}">${MARKS[ui.marks[i]]}</button>`}</td>` : ''}${history.map((v, k) => cell(v, k, i)).join('')}</tr>`).join('')}</tbody></table></div>
       <div class="key"><span><i class="pip"></i> Dark</span>${game.rooms.some((r) => r.power.shown) ? '<span><i class="pip omen"></i> Dark omen</span>' : ''}<span><i class="pip total"></i> Eclipse</span><span>${SHIELD} Ward</span><span><i class="pip lit"></i> kindled</span><span><i class="pip none"></i> quiet</span><span>${SMALL_GLASS} searched</span>${over ? '<span><i class="guilty" style="width:18px;height:18px"></i> really sabotaged</span>' : ''}</div>
-      ${reports.length ? `<h3>Search reports</h3><ul class="reports">${reports.join('')}</ul>` : ''}${duels.length ? `<h3>Duels</h3><ul class="reports">${duels.join('')}</ul>` : ''}</aside>`;
+      ${ruled.length ? `<div class="room-rules"><h3>Room rules</h3><ul class="reports">${ruled.map((r) => `<li><b>${r.name}:</b> ${r.rule}</li>`).join('')}</ul></div>` : ''}${reports.length ? `<h3>Search reports</h3><ul class="reports">${reports.join('')}</ul>` : ''}${duels.length ? `<h3>Duels</h3><ul class="reports">${duels.join('')}</ul>` : ''}</aside>`;
   }
   const markLabel = (i) => `Note on ${name(i)}: ${MARKS[ui.marks[i]]}. Click to change.`;
 
@@ -588,6 +589,13 @@
     drawTracks();
   }
   const focusTop = () => app.focus({ preventScroll: true });
+  // On a short phone the hand would cover the last chambers and their rules, so start below the sky, and most of the gap under it.
+  function clearHand() {
+    const tray = $('.tray', app);
+    const table = $('.rooms', app);
+    if (!tray || !table || !phone.matches) return;
+    if (table.getBoundingClientRect().bottom > tray.getBoundingClientRect().top) window.scrollTo(0, hud.offsetTop + 18);
+  }
   // Move to a new screen: start at the top, take keyboard focus along, and start its animation.
   function turnTo(step) {
     run += 1;
@@ -613,6 +621,7 @@
     if (step === 'over') sound.play(game.winner === 'jedi' ? 'dawn' : 'dusk');
     draw('1');
     window.scrollTo(0, 0);
+    clearHand();
     focusTop();
     if (step === 'reveal' && !ui.revealed) playReveal();
     if (step === 'counting') playCount();

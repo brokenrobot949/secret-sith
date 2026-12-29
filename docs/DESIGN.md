@@ -243,7 +243,7 @@ Faces react to what the table can see: worried when two or more people name them
 
 In the record, every mark has its own shape as well as its own color. A Dark is a solid diamond, an Eclipse is a ringed disc and a kindled chamber is a gold circle. The Still Pool's Dark omens are dashed diamonds, because there you can tell them apart.
 
-On a phone, your own chamber stays large while the others shrink to strips, your hand is pinned to the bottom, and the record slides up when you ask for it. The first tap on a card explains it and the second plays it, because there is no room for the explanations under the cards.
+On a phone, your own chamber keeps its names while the others shrink to strips, your hand is pinned to the bottom, and the record slides up when you ask for it. Every chamber still spells out its power, because you cannot choose a card without knowing it, and all of them should fit above the hand without scrolling. The record lists the powers too, for screens that show no chambers. The first tap on a card explains it and the second plays it, because there is no room for the explanations under the cards.
 
 ## Theme and names
 
